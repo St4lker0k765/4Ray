@@ -1,6 +1,6 @@
 #pragma once
 
-class music_player
+class music_track
 {
 protected:
 	s64 _switch_start_ns;

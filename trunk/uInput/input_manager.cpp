@@ -59,7 +59,7 @@ int vk_remap[255] =
 	0,
 };
 
-u32 cinput_manager_core::e_vk_remap(int key)
+int cinput_manager_core::e_vk_remap(int key)
 {
 	R_ASSERT(key < 0xFF);
 	return vk_remap[key];
@@ -263,9 +263,9 @@ bool cinput_manager_core::get_async_key_state(u32 key)
 
 u32 cinput_manager_core::get_binding(int s, const bool gamepad)
 {
-    u32 max = 256;
+    u32 max = COUNT_KEYBOARD;
     if (gamepad_mode())
-		max = 288;
+		max = COUNT_BUTTONS;
 
     u32 key = -1;
     for (int i = 0; i < max; i++)
@@ -326,7 +326,7 @@ u_token* cinput_manager_core::get_key_names()
 	return key_names;
 }
 
-void cinput_manager_core::restore_active_state(const u32 size, u32 state, const int* bindings)
+void cinput_manager_core::restore_active_state(const u32 size, int state, const int* bindings)
 {
     S32Vec actions;
 

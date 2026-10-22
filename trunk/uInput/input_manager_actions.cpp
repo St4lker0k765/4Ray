@@ -28,9 +28,7 @@ u_token* cinput_manager_core::get_action_names()
 
 u32 cinput_manager_core::find_action_bind(int action, bool ignore_gamepad)
 {
-    u32 max = COUNT_BUTTONS;
-    if (ignore_gamepad)
-        max = COUNT_KEYBOARD;
+    u32 max = ignore_gamepad ? COUNT_KEYBOARD : COUNT_BUTTONS;
 
     for (int i = 0; i < max; i++)
     {
@@ -61,18 +59,13 @@ const char* cinput_manager_core::id_to_action(const int id)
 
 u32 cinput_manager_core::action_to_id(const char* action)
 {
-    int v5; // edi
-    __int64 v6; // rbx
-    __int64 v7; // rax
-    int v9; // [rsp+20h] [rbp-8h]
-
     R_ASSERT(_action_names);
-    v5 = 0;
-    v6 = 0;
+    int v5 = 0;
+    int v6 = 0;
     if (!_action_names->name)
         return 0;
 
-    v7 = 0;
+    int v7 = 0;
     while (_stricmp(_action_names[v7].name, action))
     {
         ++v6;
@@ -81,5 +74,5 @@ u32 cinput_manager_core::action_to_id(const char* action)
         if (!_action_names[v6].name)
             return 0;
     }
-    return (unsigned int)this->_action_names[v5].id;
+    return (u32)_action_names[v5].id;
 }

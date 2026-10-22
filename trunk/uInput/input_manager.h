@@ -182,7 +182,7 @@ public:
 	void set_action_names(u_token* actions);
 	u_token* get_action_names();
 	u_token* get_key_names();
-	void restore_active_state(const u32, u32, const int*);
+	void restore_active_state(const u32, int, const int*);
 	u32 action_to_id(const char*);
 	u32 key_to_id(const char*);
 	u32 key_binding(u32 idx);
@@ -221,7 +221,7 @@ public:
 	bool allow_option_vibration();
 	virtual void resend_key_press();
 	bool from_gamepad(const int key);
-	u32 e_vk_remap(int key);
+	int e_vk_remap(int key);
 	virtual bool gamepad_connected();
 	bool gamepad_mode();
 	void gamepad_mode(bool v);

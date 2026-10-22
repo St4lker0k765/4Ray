@@ -17,6 +17,9 @@
     <ClInclude Include="music_player.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="usound.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="dllmain.cpp">
@@ -26,6 +29,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="music_player.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="usound.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

@@ -53,17 +53,17 @@ void uengine_initialize()
     engine.flags_mapstate = mapstate_initializing;
     g_trace_frame = 20;
     g_test_run = -(strstr(core.params(), " -test ") != 0);
-    if (strstr(core.params(), " -openautomate "))
-        goto LABEL_16;
-    if (strstr(core.params(), " \"-openautomate\" "))
-        goto LABEL_16;
-    if (strstr(core.params(), " -benchmark "))
-        goto LABEL_16;
-    if (strstr(core.params(), " \"-benchmark\" "))
-        LABEL_16:
-    g_benchmark = 1;
+    if (strstr(core.params(), " -openautomate ") ||
+        strstr(core.params(), " \"-openautomate\" ") ||
+        strstr(core.params(), " -benchmark ") ||
+        strstr(core.params(), " \"-benchmark\" "))
+    {
+        g_benchmark = 1;
+    }
     else
+    {
         g_benchmark = 0;
+    }
     g_tester = strstr(core.params(), " -tester ") != 0;
     g_simulation = strstr(core.params(), " -simulation ") != 0;
     g_nv_refly = strstr(core.params(), "-nv_refly");
