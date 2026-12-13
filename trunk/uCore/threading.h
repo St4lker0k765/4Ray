@@ -9,7 +9,7 @@ namespace threading
 		const char* _name;
 	public:
 		mutex(const char* name);
-		mutex() { mutex(__FUNCTION__); }
+		mutex() : mutex(__FUNCTION__) {}
 		virtual ~mutex();
 
 		void lock();
@@ -60,4 +60,3 @@ namespace threading
 	void _initialize_fpu();
 	void _initialize_cpu_thread();
 };
-#include "u_taskpool.h"

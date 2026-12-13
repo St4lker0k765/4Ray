@@ -5,6 +5,9 @@ void bugtrap_show();
 void bugtrap_message(const char* msg);
 void log_flush(str_shared* result);
 
+threading::mutex debug::MTX("debug");
+fastdelegate::FastDelegate0<void> debug::on_debug_break_cb_0;
+
 void debug::fatal(const char* F, ...)
 {
 	string4096 buffer;
@@ -180,7 +183,7 @@ void debug::fail(
     const char* func,
     int line)
 {
-    string4096 reason; // [rsp+50h] [rbp-1028h] BYREF
+    string4096 reason;
 
     sprintf_s(reason, sizeof(reason), "*** Assertion failed ***\nExpression: %s\n%s\n%s\n%s\n%s\n%s", e1, e2, e3, e4, e5, e6);
     backend(reason, file, func, line);

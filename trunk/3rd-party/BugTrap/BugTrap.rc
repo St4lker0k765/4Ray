@@ -8,7 +8,7 @@
 //
 // Generated from the TEXTINCLUDE 2 resource.
 //
-#include "afxres.h"
+#include <winres.h>
 
 /////////////////////////////////////////////////////////////////////////////
 #undef APSTUDIO_READONLY_SYMBOLS
@@ -94,15 +94,15 @@ LANGUAGE LANG_GERMAN, SUBLANG_NEUTRAL
 
 IDD_ABOUT_BUGTRAP_DLG DIALOGEX 0, 0, 242, 76
 STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Über BugTrap"
+CAPTION " ber BugTrap"
 FONT 8, "MS Shell Dlg", 0, 0, 0x0
 BEGIN
     ICON            IDI_BUG,IDC_STATIC,7,7,20,20,WS_GROUP
     LTEXT           "BugTrap - Softwarefehler Berichterstattung",IDC_VERSION_STRING,34,7,146,11
-    LTEXT           "Copyright © 2005-2009 IntelleSoft",IDC_STATIC,7,32,113,8
+    LTEXT           "Copyright   2005-2009 IntelleSoft",IDC_STATIC,7,32,113,8
     LTEXT           "http://www.intellesoft.net",IDC_URL,7,42,72,10,WS_TABSTOP
     LTEXT           " GUI design basierend auf Jim Crafton's BlackBox library",IDC_PORTIONS_COPYRIGHT,7,59,228,10,SS_NOPREFIX | SS_SUNKEN
-    DEFPUSHBUTTON   "Schließen",IDCANCEL,195,7,40,14,WS_GROUP
+    DEFPUSHBUTTON   "Schlie en",IDCANCEL,195,7,40,14,WS_GROUP
     LTEXT           "Version",IDC_STATIC_VERSION,34,18,152,8
 END
 
@@ -119,7 +119,7 @@ BEGIN
     EDITTEXT        IDC_MEM_TEXT,12,112,259,48,ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_READONLY | NOT WS_BORDER | NOT WS_TABSTOP
     GROUPBOX        "Umgebungsvariablen",IDC_STATIC,7,165,269,88,WS_GROUP
     EDITTEXT        IDC_ENVIRONMENT,12,174,259,75,ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_READONLY | NOT WS_BORDER | WS_VSCROLL | WS_HSCROLL | NOT WS_TABSTOP,WS_EX_STATICEDGE
-    DEFPUSHBUTTON   "Schließen",IDCANCEL,283,10,50,14,WS_GROUP
+    DEFPUSHBUTTON   "Schlie en",IDCANCEL,283,10,50,14,WS_GROUP
 END
 
 IDD_MACHINE_STATE_DLG DIALOGEX 0, 0, 322, 222
@@ -129,9 +129,9 @@ FONT 8, "MS Shell Dlg", 0, 0, 0x0
 BEGIN
     GROUPBOX        "Laufende Prozesse beim Absturz",IDC_PROCESS_LIST_FRAME,7,7,250,97,WS_GROUP,WS_EX_TRANSPARENT
     CONTROL         "",IDC_PROCESS_LIST,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,12,17,239,80
-    GROUPBOX        "Vom gewählten Prozess geladene Module",IDC_PROCESS_MODULES_LIST_FRAME,7,107,250,108,WS_GROUP,WS_EX_TRANSPARENT
+    GROUPBOX        "Vom gew hlten Prozess geladene Module",IDC_PROCESS_MODULES_LIST_FRAME,7,107,250,108,WS_GROUP,WS_EX_TRANSPARENT
     CONTROL         "",IDC_PROCESS_MODULES_LIST,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | WS_BORDER | WS_TABSTOP,12,117,239,92
-    DEFPUSHBUTTON   "Schließen",IDCANCEL,264,11,51,14,WS_GROUP
+    DEFPUSHBUTTON   "Schlie en",IDCANCEL,264,11,51,14,WS_GROUP
 END
 
 IDD_WAIT_DLG DIALOGEX 0, 0, 83, 26
@@ -149,7 +149,7 @@ STYLE DS_SETFONT | DS_FIXEDSYS | WS_MAXIMIZEBOX | WS_CLIPSIBLINGS | WS_CLIPCHILD
 CAPTION "EMail senden"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "&Empfänger:",IDC_STATIC,7,8,38,8
+    LTEXT           "&Empf nger:",IDC_STATIC,7,8,38,8
     EDITTEXT        IDC_RECIPIENT,63,7,246,12,ES_AUTOHSCROLL | ES_READONLY | NOT WS_BORDER | NOT WS_TABSTOP,WS_EX_STATICEDGE
     LTEXT           "&Anhang:",IDC_STATIC,7,24,28,8
     EDITTEXT        IDC_ATTACHMENT,63,23,246,12,ES_AUTOHSCROLL | ES_READONLY | NOT WS_BORDER | NOT WS_TABSTOP,WS_EX_STATICEDGE
@@ -157,7 +157,7 @@ BEGIN
     EDITTEXT        IDC_SUBJECT,63,39,246,14,ES_AUTOHSCROLL
     EDITTEXT        IDC_BODY,7,57,302,109,ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_WANTRETURN | WS_VSCROLL | WS_HSCROLL
     DEFPUSHBUTTON   "Senden",IDOK,203,175,50,14,WS_GROUP
-    PUSHBUTTON      "Schließen",IDCANCEL,259,175,50,14
+    PUSHBUTTON      "Schlie en",IDCANCEL,259,175,50,14
 END
 
 IDD_SIMPLE_DLG DIALOGEX 0, 0, 330, 94
@@ -168,14 +168,14 @@ BEGIN
     LTEXT           "",IDC_INTRO_BKGND,0,0,330,53,SS_NOPREFIX
     CONTROL         IDS_BUGTRAP_NAME,IDC_DIALOG_ICON,"Static",SS_BITMAP | WS_GROUP,7,7,15,13
     LTEXT           "BugTrap hat einen Absturz festgestellt",IDC_INTRO1,35,7,288,8
-    LTEXT           "Um den Entwicklungsprozess zu unterstützen wird dieses Programm alle nötigen Informationen über den Absturz sammeln. Diese Daten können dann an den Produktsupport übertragen oder gespeichert werden.",IDC_INTRO2,35,19,288,26,SS_NOPREFIX
+    LTEXT           "Um den Entwicklungsprozess zu unterst tzen wird dieses Programm alle n tigen Informationen  ber den Absturz sammeln. Diese Daten k nnen dann an den Produktsupport  bertragen oder gespeichert werden.",IDC_INTRO2,35,19,288,26,SS_NOPREFIX
     CONTROL         "",-1,"Static",SS_ETCHEDHORZ | WS_GROUP,0,52,330,1
     LTEXT           "Produktsupport:",IDC_URL_PREFIX,7,59,71,8
     LTEXT           "",IDC_URL,78,59,245,10,WS_TABSTOP
     DEFPUSHBUTTON   "Info senden",IDC_SUBMIT_BUG,7,73,52,14,WS_GROUP
     LTEXT           "E-Mail an...",IDC_MAILTO,78,75,38,8,NOT WS_GROUP | WS_TABSTOP
     PUSHBUTTON      "Erweitert...",IDC_MORE,208,73,52,14
-    PUSHBUTTON      "Schließen",IDCANCEL,271,73,52,14
+    PUSHBUTTON      "Schlie en",IDCANCEL,271,73,52,14
 END
 
 IDD_TRANSFERPROGRESS_PANE DIALOGEX 0, 0, 184, 72
@@ -188,7 +188,7 @@ BEGIN
     CONTROL         "",IDC_SENDINGREPORT_CMARK,"Static",SS_BITMAP | NOT WS_VISIBLE | WS_GROUP,80,22,15,13
     LTEXT           "Report senden...",IDC_SENDINGREPORT_LBL,90,20,56,8
     CONTROL         "",IDC_CHECKINGERRORSTATUS_CMARK,"Static",SS_BITMAP | NOT WS_VISIBLE | WS_GROUP,80,35,15,13
-    LTEXT           "Fehlerstatus prüfen...",IDC_CHECKINGERRORSTATUS_LBL,90,33,72,8
+    LTEXT           "Fehlerstatus pr fen...",IDC_CHECKINGERRORSTATUS_LBL,90,33,72,8
     DEFPUSHBUTTON   "Abbrechen",IDCANCEL,127,51,50,14
 END
 
@@ -198,7 +198,7 @@ FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     ICON            "",IDC_STATUSICON,10,13,20,20,NOT WS_VISIBLE | WS_GROUP
     LTEXT           "",IDC_STATUSMESSAGE,40,7,137,36,NOT WS_VISIBLE
-    DEFPUSHBUTTON   "Schließen",IDCANCEL,127,51,50,14
+    DEFPUSHBUTTON   "Schlie en",IDCANCEL,127,51,50,14
 END
 
 IDD_DESCRIBE_ERROR_DLG DIALOGEX 0, 0, 316, 196
@@ -206,10 +206,10 @@ STYLE DS_SETFONT | DS_FIXEDSYS | WS_MAXIMIZEBOX | WS_CLIPSIBLINGS | WS_CLIPCHILD
 CAPTION "Fehlerbeschreibung"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
-    LTEXT           "Bitte beschreiben Sie die Art des Problems und wenn möglich, die Schritte die Sie unternommen haben, um das Problem zu reproduzieren:",-1,7,7,302,22
+    LTEXT           "Bitte beschreiben Sie die Art des Problems und wenn m glich, die Schritte die Sie unternommen haben, um das Problem zu reproduzieren:",-1,7,7,302,22
     EDITTEXT        IDC_DETAILS,7,29,302,137,ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL
     DEFPUSHBUTTON   "Senden",IDOK,203,175,50,14,WS_GROUP
-    PUSHBUTTON      "Schließen",IDCANCEL,259,175,50,14
+    PUSHBUTTON      "Schlie en",IDCANCEL,259,175,50,14
 END
 
 
@@ -341,10 +341,10 @@ BEGIN
     IDS_SAVE_REPORT_TIP     "Fehlerinformationen in eine Datei speichern."
     IDS_MAILTO_TIP          "Eine E-Mail an den Produktsupport versenden."
     IDS_SUBMIT_BUG_TIP      "Einen automatisch generierten Report an den Produktsupport versenden."
-    IDS_MACHINE_INFO_TIP    "Informationen über das Betriebssystem anzeigen."
+    IDS_MACHINE_INFO_TIP    "Informationen  ber das Betriebssystem anzeigen."
     IDS_MACHINE_STATE_TIP   "Alle laufenden Prozesse und geladenen Module anzeigen."
     IDS_PLEASE_WAIT         "Bitte warten..."
-    IDS_ZOOMIN              "Vergrößern"
+    IDS_ZOOMIN              "Vergr  ern"
     IDS_MORE_TIP            "Fehlerinformationen anzeigen."
     IDS_COLUMN_ASSEMBLY     "Assembly"
     IDS_COLUMN_METHOD       "Methode"
@@ -352,7 +352,7 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_STATUS_REPORTSENT   "Vielen Dank für ihre Geduld!\nFehlerbericht fertig."
+    IDS_STATUS_REPORTSENT   "Vielen Dank f r ihre Geduld!\nFehlerbericht fertig."
     IDS_ERROR_TRANSFERFAILED 
                             "Fehler: konnte den Report nicht an den Server versenden"
     IDS_COLUMN_FUNCTION     "Funktion"
@@ -367,15 +367,15 @@ BEGIN
     IDS_COLUMN_VERSION      "Version"
     IDS_COLUMN_BASE         "Basis"
     IDS_COLUMN_TYPE         "Typ"
-    IDS_COLUMN_SIZE         "Größe"
+    IDS_COLUMN_SIZE         "Gr  e"
 END
 
 STRINGTABLE
 BEGIN
-    IDS_ABOUT_ITEM          "Über BugTrap..."
+    IDS_ABOUT_ITEM          " ber BugTrap..."
     IDS_ERROR_NOT_AVAILABLE "N/A (Fehler)"
     IDS_ZOOMOUT             "Verkleinern"
-    IDS_RESETSIZE           "Größe zurücksetzen"
+    IDS_RESETSIZE           "Gr  e zur cksetzen"
     IDS_FITIMAGE            "Bild einpassen"
     IDS_UNDEFINED_ERROR     "Unbekannter Fehler"
 END
@@ -404,7 +404,7 @@ BEGIN
     LTEXT           "",IDC_INTRO_BKGND,0,0,354,59,SS_NOPREFIX
     CONTROL         IDS_BUGTRAP_NAME,IDC_DIALOG_ICON,"Static",SS_BITMAP | WS_GROUP,7,7,15,13
     LTEXT           "BugTrap hat einen Absturz festgestellt",IDC_INTRO1,35,7,312,8
-    LTEXT           "Um den Entwicklungsprozess zu unterstützen wird dieses Programm alle nötigen Informationen über den Absturz sammeln. Diese Daten können dann an den Produktsupport übertragen oder gespeichert werden.",IDC_INTRO2,35,19,312,28,SS_NOPREFIX
+    LTEXT           "Um den Entwicklungsprozess zu unterst tzen wird dieses Programm alle n tigen Informationen  ber den Absturz sammeln. Diese Daten k nnen dann an den Produktsupport  bertragen oder gespeichert werden.",IDC_INTRO2,35,19,312,28,SS_NOPREFIX
     LTEXT           "Produktsupport:",IDC_URL_PREFIX,35,47,71,8
     LTEXT           "",IDC_URL,106,47,241,10,WS_TABSTOP
     CONTROL         "",IDC_STATIC,"Static",SS_ETCHEDHORZ | WS_GROUP,0,59,354,1
@@ -414,7 +414,7 @@ BEGIN
     EDITTEXT        IDC_REGISTER,14,138,268,43,ES_MULTILINE | ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_READONLY | NOT WS_BORDER | NOT WS_TABSTOP
     GROUPBOX        "Stack Trace",IDC_STATIC,7,188,281,103,WS_GROUP
     CONTROL         "",IDC_STACKTRACE,"SysListView32",LVS_REPORT | LVS_SINGLESEL | LVS_ALIGNLEFT | LVS_NOSORTHEADER | WS_BORDER | WS_TABSTOP,14,199,268,87
-    PUSHBUTTON      "Schließen",IDCANCEL,295,66,52,14,WS_GROUP
+    PUSHBUTTON      "Schlie en",IDCANCEL,295,66,52,14,WS_GROUP
     DEFPUSHBUTTON   "Info senden",IDC_SUBMIT_BUG,295,96,52,14
     PUSHBUTTON      "EMail...",IDC_MAILTO,295,116,52,14
     PUSHBUTTON      "Vorschau...",IDC_PREVIEW_REPORT,295,146,52,14
@@ -435,7 +435,7 @@ BEGIN
     CONTROL         "&Text",IDC_TEXTVIEW,"Button",BS_AUTORADIOBUTTON | NOT WS_VISIBLE | WS_GROUP | WS_TABSTOP,13,194,44,10
     CONTROL         "&Hex",IDC_HEXVIEW,"Button",BS_AUTORADIOBUTTON | NOT WS_VISIBLE,68,194,42,10
     CONTROL         "",IDC_IMAGE_COMMANDS,"ToolbarWindow32",NOT WS_VISIBLE | 0x4c,3,191,121,16
-    DEFPUSHBUTTON   "Schließen",IDCANCEL,284,192,50,14,WS_GROUP
+    DEFPUSHBUTTON   "Schlie en",IDCANCEL,284,192,50,14,WS_GROUP
 END
 
 
@@ -524,7 +524,7 @@ FONT 8, "MS Shell Dlg", 0, 0, 0x0
 BEGIN
     ICON            IDI_BUG,IDC_STATIC,7,7,20,20,WS_GROUP
     LTEXT           "BugTrap - software error reporting tool",IDC_VERSION_STRING,34,7,128,11
-    LTEXT           "Copyright © 2005-2009 IntelleSoft",IDC_STATIC,7,32,113,8
+    LTEXT           "Copyright   2005-2009 IntelleSoft",IDC_STATIC,7,32,113,8
     LTEXT           "http://www.intellesoft.net",IDC_URL,7,42,72,10,WS_TABSTOP
     LTEXT           " GUI design based on Jim Crafton's BlackBox library",IDC_PORTIONS_COPYRIGHT,7,59,228,10,SS_NOPREFIX | SS_SUNKEN
     DEFPUSHBUTTON   "Close",IDCANCEL,195,7,40,14,WS_GROUP
@@ -820,7 +820,7 @@ BEGIN
             VALUE "FileDescription", "BugTrap dynamic link library"
             VALUE "FileVersion", VER_FILE_VERSION_STR "\0"
             VALUE "InternalName", "BugTrap"
-            VALUE "LegalCopyright", "Copyright © 2005-2009 IntelleSoft"
+            VALUE "LegalCopyright", "Copyright   2005-2009 IntelleSoft"
             VALUE "OriginalFilename", "BugTrap.dll"
             VALUE "ProductName", "BugTrap"
             VALUE "ProductVersion", VER_PRODUCT_VERSION_STR "\0"
@@ -843,7 +843,7 @@ BEGIN
             VALUE "FileDescription", "BugTrap dynamic link library"
             VALUE "FileVersion", VER_FILE_VERSION_STR "\0"
             VALUE "InternalName", "BugTrap"
-            VALUE "LegalCopyright", "Copyright © 2005-2009 IntelleSoft"
+            VALUE "LegalCopyright", "Copyright   2005-2009 IntelleSoft"
             VALUE "OriginalFilename", "BugTrap.dll"
             VALUE "ProductName", "BugTrap"
             VALUE "ProductVersion", VER_PRODUCT_VERSION_STR "\0"

@@ -1,7 +1,11 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
 template <class T>
-struct _vec2 
+struct _vec2
 {
 public:
 	typedef T			TYPE;
@@ -9,108 +13,160 @@ public:
 	typedef Self&		SelfRef;
 	typedef const Self&	SelfCRef;
 public:
-	T x,y;
+	T x, y;
 
-	inline SelfRef set(float _u, float _v)				{ x=T(_u); y=T(_v);				return *this;	}
-	inline SelfRef set(double _u, double _v)			{ x=T(_u); y=T(_v);				return *this;	}
-	inline SelfRef set(int _u, int _v)					{ x=T(_u); y=T(_v);				return *this;	}
-	inline SelfRef set(const Self &p)					{ x=p.x; y=p.y;					return *this;	}
-	inline SelfRef abs(const Self &p)					{ x=_abs(p.x); y=_abs(p.y);		return *this;	}
-	inline SelfRef min(const Self &p)					{ x=_min(x,p.x); y=_min(y,p.y);	return *this;	}
-	inline SelfRef min(T _x, T _y)						{ x=_min(x,_x);  y=_min(y,_y);	return *this;	}
-	inline SelfRef max(const Self &p)					{ x=_max(x,p.x); y=_max(y,p.y);	return *this;	}
-	inline SelfRef max(T _x, T _y)						{ x=_max(x,_x);  y=_max(y,_y);	return *this;	}
-	inline SelfRef sub(T p)								{ x-=p; y-=p;					return *this;	}
-	inline SelfRef sub(const Self &p)					{ x-=p.x; y-=p.y;				return *this;	}
-	inline SelfRef sub(const Self &p1, const Self &p2)	{ x=p1.x-p2.x; y=p1.y-p2.y;		return *this;	}
-	inline SelfRef sub(const Self &p, float d)			{ x=p.x-d; y=p.y-d;				return *this;	}
-	inline SelfRef add(T p)								{ x+=p; y+=p;					return *this;	}
-	inline SelfRef add(const Self &p)					{ x+=p.x; y+=p.y;				return *this;	}
-	inline SelfRef add(const Self &p1, const Self &p2)	{ x=p1.x+p2.x; y=p1.y+p2.y;		return *this;	}
-	inline SelfRef add(const Self &p, float d)			{ x=p.x+d; y=p.y+d;				return *this;	}
-	inline SelfRef mul(const T s)						{ x*=s; y*=s;					return *this;	}
-	inline SelfRef mul(Self &p)							{ x*=p.x; y*=p.y;				return *this;	}
-	inline SelfRef div(const T s)						{ x/=s; y/=s;					return *this;	}
-	inline SelfRef rot90(void)							{ float t=-x; x=y; y=t;			return *this;	}
-    inline SelfRef cross(Self &D)						{ x = D.y; y = -D.x;            return *this;	}
-	inline T dot(Self &p)								{ return x*p.x + y*p.y;			}
-	inline T dot(const Self &p) const					{ return x*p.x + y*p.y;			}
-	inline SelfRef norm(void)							{ float m=_sqrt(x*x+y*y); x/=m; y/=m;			return *this;	}
-	inline SelfRef norm_safe(void)						{ float m=_sqrt(x*x+y*y); if(m) {x/=m; y/=m;}	return *this;	}
-	inline T distance_to(const Self &p) const 			{ return _sqrt((x-p.x)*(x-p.x) + (y-p.y)*(y-p.y)); } 
-	inline T square_magnitude(void) const				{ return x*x + y*y; }
-	inline T magnitude(void) const						{ return _sqrt(square_magnitude());	}
+	inline SelfRef set(float _u, float _v) { x = static_cast<T>(_u); y = static_cast<T>(_v); return *this; }
+	inline SelfRef set(double _u, double _v) { x = static_cast<T>(_u); y = static_cast<T>(_v); return *this; }
+	inline SelfRef set(int _u, int _v) { x = static_cast<T>(_u); y = static_cast<T>(_v); return *this; }
+	inline SelfRef set(const Self& p) { x = p.x; y = p.y; return *this; }
 
-    inline SelfRef mad	(const Self &p, const Self& d, T r) 
+	inline SelfRef abs(const Self& p) { x = std::abs(p.x); y = std::abs(p.y); return *this; }
+	inline SelfRef min(const Self& p) { x = std::min(x, p.x); y = std::min(y, p.y); return *this; }
+	inline SelfRef min(T _x, T _y) { x = std::min(x, _x); y = std::min(y, _y); return *this; }
+	inline SelfRef max(const Self& p) { x = std::max(x, p.x); y = std::max(y, p.y); return *this; }
+	inline SelfRef max(T _x, T _y) { x = std::max(x, _x); y = std::max(y, _y); return *this; }
+
+	inline SelfRef sub(T p) { x -= p; y -= p; return *this; }
+	inline SelfRef sub(const Self& p) { x -= p.x; y -= p.y; return *this; }
+	inline SelfRef sub(const Self& p1, const Self& p2) { x = p1.x - p2.x; y = p1.y - p2.y; return *this; }
+	inline SelfRef sub(const Self& p, float d) { x = static_cast<T>(p.x - d); y = static_cast<T>(p.y - d); return *this; }
+
+	inline SelfRef add(T p) { x += p; y += p; return *this; }
+	inline SelfRef add(const Self& p) { x += p.x; y += p.y; return *this; }
+	inline SelfRef add(const Self& p1, const Self& p2) { x = p1.x + p2.x; y = p1.y + p2.y; return *this; }
+	inline SelfRef add(const Self& p, float d) { x = static_cast<T>(p.x + d); y = static_cast<T>(p.y + d); return *this; }
+
+	inline SelfRef mul(const T s) { x *= s; y *= s; return *this; }
+	inline SelfRef mul(const Self& p) { x *= p.x; y *= p.y; return *this; }
+	inline SelfRef div(const T s) { x /= s; y /= s; return *this; }
+
+	inline SelfRef rot90()
 	{
-        x = p.x + d.x*r;
-        y = p.y + d.y*r;
-		return *this;	
-    }
-    inline Self Cross()                   
-	{
-        // vector3 orthogonal to (x,y) is (y,-x)
-        Self kCross;
-        kCross.x = y;
-        kCross.y = -x;
-        return kCross;
-    }
-
-	inline bool similar(Self &p, T eu, T ev) const
-	{ 
-		return _abs(x-p.x)<eu && _abs(y-p.y)<ev;
+		const T t = -x;
+		x = y;
+		y = t;
+		return *this;
 	}
-	
-	inline bool similar(const Self &p, float E=EPS_L) const
-	{ 
-		return _abs(x-p.x)<E && _abs(y-p.y)<E;
-	};
+	inline SelfRef cross(const Self& D) { x = D.y; y = -D.x; return *this; }
 
-	// average arithmetic
-	inline SelfRef averageA(Self &p1, Self &p2) 
+	inline T dot(const Self& p) const { return x * p.x + y * p.y; }
+	inline SelfRef norm()
 	{
-		x = (p1.x + p2.x)*.5f;
-		y = (p1.y + p2.y)*.5f;
-		return *this;	
+		const T m = static_cast<T>(std::sqrt(x * x + y * y));
+		x /= m;
+		y /= m;
+		return *this;
 	}
-	// average geometric
-	inline SelfRef averageG(Self &p1, Self &p2) 
+	inline SelfRef norm_safe()
 	{
-		x = _sqrt(p1.x*p2.x);
-		y = _sqrt(p1.y*p2.y);
-		return *this;	
+		const T m = static_cast<T>(std::sqrt(x * x + y * y));
+		if (m)
+		{
+			x /= m;
+			y /= m;
+		}
+		return *this;
+	}
+	inline T distance_to(const Self& p) const
+	{
+		return static_cast<T>(std::sqrt((x - p.x) * (x - p.x) + (y - p.y) * (y - p.y)));
+	}
+	inline T square_magnitude() const { return x * x + y * y; }
+	inline T magnitude() const { return static_cast<T>(std::sqrt(square_magnitude())); }
+
+	inline SelfRef mad(const Self& p, const Self& d, T r)
+	{
+		x = p.x + d.x * r;
+		y = p.y + d.y * r;
+		return *this;
+	}
+	// Returns vector perpendicular to (x, y) as (y, -x).
+	inline Self Cross() const
+	{
+		Self kCross;
+		kCross.x = y;
+		kCross.y = -x;
+		return kCross;
 	}
 
-    T& operator[] (int i) const
-    {
-        // assert:  0 <= i < 2; x and y are packed into 2*sizeof(float) bytes
-        return (T&) *(&x + i);
-    }
-
-	inline SelfRef 	normalize		(void)					{ return norm();	 	}
-	inline SelfRef 	normalize_safe	(void)					{ return norm_safe();	}
-	inline SelfRef 	normalize		(const Self &v)			{ float m=_sqrt(v.x*v.x+v.y*v.y); x=v.x/m; y=v.y/m;			return *this; }
-	inline SelfRef 	normalize_safe	(const Self &v)			{ float m=_sqrt(v.x*v.x+v.y*v.y); if(m) {x=v.x/m; y=v.y/m;}	return *this; }
-	inline float 	dotproduct		(const Self &p) const	{ return dot(p);		}
-	inline float 	crossproduct	(const Self &p) const	{ return y*p.x - x*p.y; }
-	inline float 	getH			(void) const
+	inline bool similar(const Self& p, T eu, T ev) const
 	{
-        if (fis_zero(y))
-			if (fis_zero(x))
-				return		(0.f);
-			else
-				return		((x > 0.0f) ? -PI_DIV_2 : PI_DIV_2);
-		else
-			if (y < 0.f)
-				return		(-(atanf(x/y) - PI));
-			else
-				return		(-atanf(x/y));
+		return std::abs(x - p.x) < eu && std::abs(y - p.y) < ev;
+	}
+	inline bool similar(const Self& p, float E = EPS_L) const
+	{
+		return std::abs(x - p.x) < E && std::abs(y - p.y) < E;
+	}
+
+	// Arithmetic average of p1 and p2.
+	inline SelfRef averageA(const Self& p1, const Self& p2)
+	{
+		x = static_cast<T>((p1.x + p2.x) * 0.5f);
+		y = static_cast<T>((p1.y + p2.y) * 0.5f);
+		return *this;
+	}
+	// Geometric average of p1 and p2.
+	inline SelfRef averageG(const Self& p1, const Self& p2)
+	{
+		x = static_cast<T>(std::sqrt(p1.x * p2.x));
+		y = static_cast<T>(std::sqrt(p1.y * p2.y));
+		return *this;
+	}
+
+	T& operator[](int i)
+	{
+		VERIFY(i >= 0 && i < 2);
+		return (&x)[i];
+	}
+	const T& operator[](int i) const
+	{
+		VERIFY(i >= 0 && i < 2);
+		return (&x)[i];
+	}
+
+	inline SelfRef normalize() { return norm(); }
+	inline SelfRef normalize_safe() { return norm_safe(); }
+	inline SelfRef normalize(const Self& v)
+	{
+		const T m = static_cast<T>(std::sqrt(v.x * v.x + v.y * v.y));
+		x = v.x / m;
+		y = v.y / m;
+		return *this;
+	}
+	inline SelfRef normalize_safe(const Self& v)
+	{
+		const T m = static_cast<T>(std::sqrt(v.x * v.x + v.y * v.y));
+		if (m)
+		{
+			x = v.x / m;
+			y = v.y / m;
+		}
+		return *this;
+	}
+	inline float dotproduct(const Self& p) const { return static_cast<float>(dot(p)); }
+	inline float crossproduct(const Self& p) const { return static_cast<float>(y * p.x - x * p.y); }
+
+	// Returns heading angle (yaw) in radians from the (x, y) direction.
+	inline float getH() const
+	{
+		if (fis_zero(static_cast<float>(y)))
+		{
+			if (fis_zero(static_cast<float>(x)))
+				return 0.f;
+			return (x > 0.0f) ? -PI_DIV_2 : PI_DIV_2;
+		}
+		if (y < 0.f)
+			return -(std::atan(static_cast<float>(x) / static_cast<float>(y)) - PI);
+		return -std::atan(static_cast<float>(x) / static_cast<float>(y));
 	}
 };
 
-typedef _vec2<float>		Fvector2;
+typedef _vec2<float>	Fvector2;
 typedef _vec2<double>	Dvector2;
 typedef _vec2<int>		Ivector2;
 
 template <class T>
-bool	_valid			(const _vec2<T>& v)	{ return _valid((T)v.x) && _valid((T)v.y);	}
+bool _valid(const _vec2<T>& v)
+{
+	return _valid(static_cast<T>(v.x)) && _valid(static_cast<T>(v.y));
+}

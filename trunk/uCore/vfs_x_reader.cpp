@@ -1,136 +1,136 @@
 #include "stdafx.h"
 #include "vfs_x_reader.h"
+#include <errno.h>
 #include <fcntl.h>
 
 vfs::x_reader::x_reader()
 {
-    _dbg_path = "";
-    _h = -1;
-    _pos = 0;
+	_h = -1;
+	_pos = 0;
+	_size = 0;
+	_dbg_path = "";
 }
 
 vfs::x_reader::x_reader(const vfs::x_reader* other)
 {
-    _h = other->_h;
-    _pos = other->_pos;
-    _dbg_path = other->_dbg_path;
-    _size = other->_size;
+	R_ASSERT(other);
+	_h = other->_h;
+	_pos = other->_pos;
+	_size = other->_size;
+	_dbg_path = other->_dbg_path;
 }
 
 vfs::x_reader::~x_reader()
 {
-    close();
+	close();
 }
 
 void vfs::x_reader::clear()
 {
-    _h = -1;
-    _pos = 0;
-    _dbg_path = "";
+	_h = -1;
+	_pos = 0;
+	_size = 0;
+	_dbg_path = "";
 }
 
 void vfs::x_reader::close()
 {
-    if (_h != -1)
-    {
-        _close(_h);
-        _h = -1;
-        _pos = 0;
-        _dbg_path = "";
-    }
+	if (_h != -1)
+	{
+		_close(_h);
+		_h = -1;
+		_pos = 0;
+		_size = 0;
+		_dbg_path = "";
+	}
 }
 
-// St4lker0k765: Multiplayer code missing?
 bool vfs::x_reader::downloading()
 {
-    int result = 0;
-    if (_h != -1)
-        result = x_status::opened;
-
-    return result == x_status::downloading;
+	return status() == static_cast<u64>(x_status::downloading);
 }
 
 bool vfs::x_reader::invalid()
 {
-    return _h == -1;
+	return _h == -1;
 }
 
 u64 vfs::x_reader::open(const char* path, const int sequential)
 {
-    R_ASSERT(!opened());
-    int flags = (sequential != 0 ? _O_SEQUENTIAL : _O_RDONLY) | _O_BINARY;
-    _h = ::open(path, flags);
-    if (_h != -1)
-    {
-        u32 len = _filelength(_h);
-        if (len == -1)
-            close();
-        else
-            _size = len;
+	R_ASSERT(!opened());
+	R_ASSERT(path && *path);
 
-        if (_h != -1)
-        {
-            _dbg_path = path;
-        }
-    }
-    else
-    {
-        threading::yield(10);
-        _h = ::open(path, flags);
-        if (_h == -1)
-        {
-            rlog("_open error '%d', *v10");
-        }
-    }
-    return _h != 1;
+	const int flags = _O_RDONLY | _O_BINARY | (sequential ? _O_SEQUENTIAL : 0);
+	_h = _open(path, flags);
+	if (_h == -1)
+	{
+		// Brief retry in case another handle is releasing the file
+		threading::yield(10);
+		_h = _open(path, flags);
+	}
+
+	if (_h == -1)
+	{
+		rlog("_open error '%d' for '%s'", errno, path);
+		return 0;
+	}
+
+	const long len = _filelength(_h);
+	if (len < 0)
+	{
+		close();
+		return 0;
+	}
+
+	_size = static_cast<u32>(len);
+	_pos = 0;
+	_dbg_path = path;
+	return 1;
 }
 
 bool vfs::x_reader::opened()
 {
-    return _h != -1;
+	return _h != -1;
 }
 
 bool vfs::x_reader::read(void* dest, u32 size)
 {
-    if (_pos + size > _size)
-    {
-        rlog("_pos = %d, size = %d, _size = %d", _pos, size, _size);
+	R_ASSERT(opened());
 
-        const char* file_name = "unknown file";
-        if (_dbg_path.size())
-            file_name = _dbg_path.c_str();
+	if (static_cast<u64>(_pos) + static_cast<u64>(size) > static_cast<u64>(_size))
+	{
+		rlog("_pos = %u, size = %u, _size = %u", _pos, size, _size);
+		const char* file_name = _dbg_path.size() ? _dbg_path.c_str() : "unknown file";
+		debug::fatal("!!error reading '%s'", file_name);
+	}
+	R_ASSERT2(dest, _dbg_path.size() ? _dbg_path.c_str() : "unknown file");
 
-        debug::fatal("!!error reading '%s'", file_name);
-    }
-    R_ASSERT2(dest, _dbg_path.size() ? _dbg_path.c_str() : "unknown file");
+	const int bytes_read = _read(_h, dest, size);
+	if (bytes_read >= 0)
+		_pos += static_cast<u32>(bytes_read);
 
-    int result = ::read(_h, dest, size);
-    if (result != -1)
-        _pos += result;
-
-    R_ASSERT(result == int(size));
-    return result == size;
+	R_ASSERT(bytes_read == static_cast<int>(size));
+	return bytes_read == static_cast<int>(size);
 }
 
 bool vfs::x_reader::seek(int pos)
 {
-    u32 s = lseek(_h, pos, 0);
-    if (s != -1)
-        _pos = s;
+	R_ASSERT(opened());
+	R_ASSERT(pos >= 0);
 
-    return s != -1;
+	const long s = _lseek(_h, pos, SEEK_SET);
+	if (s != -1)
+		_pos = static_cast<u32>(s);
+
+	return s != -1;
 }
 
 u64 vfs::x_reader::size()
 {
-    return _size;
+	return _size;
 }
 
 u64 vfs::x_reader::status()
 {
-    u64 result = 0;
-    if (_h != -1)
-        return x_status::opened;
-
-    return result;
+	return (_h != -1) ? static_cast<u64>(x_status::opened) : 0;
 }

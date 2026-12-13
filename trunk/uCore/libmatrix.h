@@ -25,6 +25,9 @@
 // NOTE_4: The rotation sequence is ZXY
 
 template <class T>
+struct _quaternion;
+
+template <class T>
 struct _matrix {
 public:
 	typedef T			TYPE;
@@ -526,7 +529,7 @@ public:
 		dest.y = (v.x*_12 + v.y*_22 + v.z*_32 + _42)/dest.w;
 		dest.z = (v.x*_13 + v.y*_23 + v.z*_33 + _43)/dest.w;
 	}
-	inline	void	transform			(Tvector &dest, const Tvector &v)	const 	// preferred to use
+	inline	void	transform			(_vec3<T> &dest, const _vec3<T> &v)	const 	// preferred to use
 	{
 		T iw	= 1.f/(v.x*_14 + v.y*_24 + v.z*_34 + _44);
 		dest.x	= (v.x*_11 + v.y*_21 + v.z*_31 + _41)*iw;

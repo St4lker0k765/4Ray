@@ -2,6 +2,7 @@
 #include "log.h"
 
 UCORE_API string_path log_fname;
+u32 build_number();
 
 void flusher(const char* s)
 {

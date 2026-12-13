@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 class debug
 {
 protected:
@@ -27,12 +29,14 @@ inline std::string __cdecl	make_string(LPCSTR format, ...)
 	va_start(args, format);
 
 	char		temp[4096];
-	vsprintf(temp, format, args);
+	vsnprintf(temp, sizeof(temp), format, args);
+	va_end(args);
 
 	return		(temp);
 }
 
 #define DEBUG_INFO					__FILE__,__FUNCTION__,__LINE__
+#define STATIC_CHECK(expr, msg)		static_assert(expr, #msg)
 	
 #	define R_ASSERT(expr)				do {if (!(expr)) debug::fail(#expr,DEBUG_INFO);} while(0)
 #	define R_ASSERT2(expr,e2)			do {if (!(expr)) debug::fail(#expr,e2,DEBUG_INFO);} while(0)

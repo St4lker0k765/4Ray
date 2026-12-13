@@ -2,6 +2,7 @@
 
 namespace vfs
 {
+	// Shared global state for active resource/branch trace capture.
 	struct internal_data
 	{
 		FILE* F;
@@ -12,7 +13,9 @@ namespace vfs
 		bool trace_allowed;
 		u_map<str_shared, u_map<u_string, bool>>* tr;
 	};
-	internal_data Stream;
+	extern internal_data Stream;
+
+	// Records accessed engine assets during -trace / -branch_trace runs.
 	class UCORE_API tracer
 	{
 	protected:
@@ -34,12 +37,16 @@ namespace vfs
 		void effect(const char* name);
 		void env(const char* name);
 		void file(const char* name);
+		// Builds full trace output path (<output_dir>logs\trace\<map>.trace) into result.
 		u_string file_name(u_string& result, const char* map);
+		// Builds relative trace path (logs\trace\<map>.trace) into result.
 		u_string file_name2(u_string& result, const char* map);
 		void font(const char* name);
 		void fxa(const char* name);
+		// Commits queued branch-trace resource copies and populates list.
 		void get_branch_files(u_vector<str_shared>* list);
 		void group(const char* name);
+		// Logs a shared/identifier string of kind stype to the active trace stream.
 		void identifier(const char* name, str_type stype);
 		void loc_str(const char* name);
 		void mark_editor();
@@ -55,14 +62,18 @@ namespace vfs
 		str_shared output_dir();
 		void physx_cloth(const char* name);
 		void physx_model(const char* name);
+		// Traces a shader resource and optional extra shader metadata string.
 		void shader(const char* name, const char* info);
+		// Traces a sound asset (rt_sound_pf when pf is true, otherwise rt_sound).
 		void sound(const char* name, bool pf);
 		void stable(const char* name);
 		void system(const char* name);
 		void texture(const char* name);
+		// Looks up the resourse_type index for a type name, or u32(-1) if unknown.
 		u32 type_id(str_shared name);
+		// Returns the string name corresponding to a resourse_type index.
 		str_shared type_name(u32 id);
 		void video(const char* name);
 	};
-	UCORE_API tracer trace;
+	extern UCORE_API tracer trace;
 }

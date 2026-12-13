@@ -3,44 +3,36 @@
 
 void timing::timer::start()
 {
-	u64		_dest;
-	QueryPerformanceCounter((PLARGE_INTEGER)_dest);
-	_start = _dest;
+	LARGE_INTEGER counter{};
+	QueryPerformanceCounter(&counter);
+	_start = static_cast<u64>(counter.QuadPart);
 }
 
 u32 timing::timer::get_elapsed_ms()
 {
-	u32		_dest;
-	QueryPerformanceCounter((PLARGE_INTEGER)&_dest);
-	return 1000 * (_dest - _start) / platform.qpc.per_second;
+	LARGE_INTEGER counter{};
+	QueryPerformanceCounter(&counter);
+	return static_cast<u32>(1000ull * (static_cast<u64>(counter.QuadPart) - _start) / platform.qpc.per_second);
 }
 
 float timing::timer::get_elapsed_sec()
 {
-	u64		_dest;
-
-	QueryPerformanceCounter((PLARGE_INTEGER)&_dest);
-	double v2 = _dest - _start;
-	if (v2 < 0)
-		v2 += 1.844674407370955e19;
-	double per_second_low = platform.qpc.per_second;
-	if ((platform.qpc.per_second & 0x8000000000000000uLL) != 0LL)
-		per_second_low = per_second_low + 1.844674407370955e19;
-	return v2 / per_second_low;
+	LARGE_INTEGER counter{};
+	QueryPerformanceCounter(&counter);
+	const u64 elapsed = static_cast<u64>(counter.QuadPart) - _start;
+	return static_cast<float>(static_cast<double>(elapsed) / static_cast<double>(platform.qpc.per_second));
 }
 
 u64 timing::timer::get_elapsed_ticks()
 {
-	u64		_dest;
-
-	QueryPerformanceCounter((PLARGE_INTEGER)&_dest);
-	return _dest - _start;
+	LARGE_INTEGER counter{};
+	QueryPerformanceCounter(&counter);
+	return static_cast<u64>(counter.QuadPart) - _start;
 }
 
 u64 timing::timer::get_elapsed_us()
 {
-	u64		_dest;
-
-	QueryPerformanceCounter((PLARGE_INTEGER)&_dest);
-	return 1000000 * (_dest - _start) / platform.qpc.per_second;
+	LARGE_INTEGER counter{};
+	QueryPerformanceCounter(&counter);
+	return 1000000ull * (static_cast<u64>(counter.QuadPart) - _start) / platform.qpc.per_second;
 }

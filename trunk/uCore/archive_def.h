@@ -3,7 +3,7 @@
 class archive_def
 {
 public:
-	enum array_item_type
+	enum array_item_type : u32
 	{
 		ait_custom = 0,
 		ait_file,
@@ -89,48 +89,5 @@ public:
     inline u32 save_chunk_no_from_flag(u64 fl)
     {
         return save_chunk_no(fl >> 32 & 0xFFFFFFFF);
-    }
-
-    ArchiveArrImplPtr w_array_t(
-        archive* self,
-        u64 fl,
-        const char* key,
-        const char* caption,
-        u32 size,
-        const char* value_key_format,
-        const char* value_caption_format,
-        const fastdelegate::FastDelegate2<u32, u32, void>* _1,
-        const fastdelegate::FastDelegate2<u32, u32, void>* _2)
-    {
-        ArchiveArrImplPtr result;
-        ARCHIVE_PTR array_arch = self->w_section_s(fl, key, caption);
-        result = w_array_t(fl, array_arch, size, value_key_format, value_caption_format, _1, _2);
-        return result;
-    }
-    inline ArchiveArrImplPtr w_array_t(
-        u64 fl,
-        const ARCHIVE_PTR array_arch,
-        u32 size,
-        const char* value_key_format,
-        const char* value_caption_format,
-        const fastdelegate::FastDelegate2<u32, u32, void>* _1,
-        const fastdelegate::FastDelegate2<u32, u32, void>* _2)
-    {
-        R_ASSERT(array_arch);
-        ArchiveArrImpl* array = u_new<archive_array_impl<archive>>();
-        array->construct(array_arch, fl);
-
-        if (!array_arch->writing())
-        {
-            size = array_arch->r_u32(fl, "count");
-        }
-        else
-        {
-            array_arch->w_u32(fl, "count", nullptr, size, 0, u32(-1), 0);
-        }
-        array->_count = size;
-        array->_key_format = value_key_format;
-        array->_caption_format = value_caption_format;
-        return array;
     }
 };

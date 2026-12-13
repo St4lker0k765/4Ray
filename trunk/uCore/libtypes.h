@@ -76,4 +76,9 @@ typedef	wchar_t	wstring4096	[4096];
 
 typedef	char	string_path	[_MAX_PATH];
 
+struct guid
+{
+	u8 data[16];
+};
+
 #endif

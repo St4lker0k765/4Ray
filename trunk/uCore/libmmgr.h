@@ -13,7 +13,7 @@ protected:
 	{
 		void* ptr;
 	};
-	record records[];
+	record* records = nullptr;
 	struct info
 	{
 		void* ptr;
@@ -23,9 +23,9 @@ protected:
 		u32 size;
 
 		u64 addr[12];
-		LPCSTR functs[12];
+		LPCSTR funcs[12];
 	};
-	info infos[];
+	info* infos = nullptr;
 	threading::spin_lock qlock;
 	circular_buffer<mem_debugger::info, 9> queue;
 	u32 count;
@@ -190,69 +190,70 @@ IC	T* xr_new(const P1& p1, const P2& p2, const P3& p3, const P4& p4, const P5& p
 template <class T>
 inline T* u_new()
 {
-	T* ptr = (T*)memory().main_realloc(T, sizeof(T), 0, "", false);
+	T* ptr = (T*)memory()->main_realloc(nullptr, sizeof(T), 0, "", false);
 	return new (ptr) T();
 }
 // new(1)
 template <class T, class P1>
-inline T* u_new(const P1& p1) 
+inline T* u_new(const P1& p1)
 {
-	T* ptr = (T*)memory().main_realloc(T, sizeof(T), 0, "", false);
+	T* ptr = (T*)memory()->main_realloc(nullptr, sizeof(T), 0, "", false);
 	return new (ptr) T(p1);
 }
 // new(2)
 template <class T, class P1, class P2>
-inline T* u_new(const P1& p1, const P2& p2) {
-	T* ptr = (T*)memory().main_realloc(T, sizeof(T), 0, "", false);
+inline T* u_new(const P1& p1, const P2& p2)
+{
+	T* ptr = (T*)memory()->main_realloc(nullptr, sizeof(T), 0, "", false);
 	return new (ptr) T(p1, p2);
 }
 // new(3)
 template <class T, class P1, class P2, class P3>
-inline T* u_new(const P1& p1, const P2& p2, const P3& p3) 
+inline T* u_new(const P1& p1, const P2& p2, const P3& p3)
 {
-	T* ptr = (T*)memory().main_realloc(T, sizeof(T), 0, "", false);
+	T* ptr = (T*)memory()->main_realloc(nullptr, sizeof(T), 0, "", false);
 	return new (ptr) T(p1, p2, p3);
 }
 // new(4)
 template <class T, class P1, class P2, class P3, class P4>
-inline T* u_new(const P1& p1, const P2& p2, const P3& p3, const P4& p4) 
+inline T* u_new(const P1& p1, const P2& p2, const P3& p3, const P4& p4)
 {
-	T* ptr = (T*)memory().main_realloc(T, sizeof(T), 0, "", false);
+	T* ptr = (T*)memory()->main_realloc(nullptr, sizeof(T), 0, "", false);
 	return new (ptr) T(p1, p2, p3, p4);
 }
 // new(5)
 template <class T, class P1, class P2, class P3, class P4, class P5>
-inline T* u_new(const P1& p1, const P2& p2, const P3& p3, const P4& p4, const P5& p5) 
+inline T* u_new(const P1& p1, const P2& p2, const P3& p3, const P4& p4, const P5& p5)
 {
-	T* ptr = (T*)memory().main_realloc(T, sizeof(T), 0, "", false);
+	T* ptr = (T*)memory()->main_realloc(nullptr, sizeof(T), 0, "", false);
 	return new (ptr) T(p1, p2, p3, p4, p5);
 }
 // new(6)
 template <class T, class P1, class P2, class P3, class P4, class P5, class P6>
-inline T* u_new(const P1& p1, const P2& p2, const P3& p3, const P4& p4, const P5& p5, const P6& p6) 
+inline T* u_new(const P1& p1, const P2& p2, const P3& p3, const P4& p4, const P5& p5, const P6& p6)
 {
-	T* ptr = (T*)memory().main_realloc(T, sizeof(T), 0, "", false);
+	T* ptr = (T*)memory()->main_realloc(nullptr, sizeof(T), 0, "", false);
 	return new (ptr) T(p1, p2, p3, p4, p5, p6);
 }
 // new(7)
 template <class T, class P1, class P2, class P3, class P4, class P5, class P6, class P7>
-inline T* u_new(const P1& p1, const P2& p2, const P3& p3, const P4& p4, const P5& p5, const P6& p6, const P7& p7) 
+inline T* u_new(const P1& p1, const P2& p2, const P3& p3, const P4& p4, const P5& p5, const P6& p6, const P7& p7)
 {
-	T* ptr = (T*)memory().main_realloc(T, sizeof(T), 0, "", false);
+	T* ptr = (T*)memory()->main_realloc(nullptr, sizeof(T), 0, "", false);
 	return new (ptr) T(p1, p2, p3, p4, p5, p6, p7);
 }
 // new(8)
 template <class T, class P1, class P2, class P3, class P4, class P5, class P6, class P7, class P8>
-inline T* u_new(const P1& p1, const P2& p2, const P3& p3, const P4& p4, const P5& p5, const P6& p6, const P7& p7, const P8& p8) 
+inline T* u_new(const P1& p1, const P2& p2, const P3& p3, const P4& p4, const P5& p5, const P6& p6, const P7& p7, const P8& p8)
 {
-	T* ptr = (T*)memory().main_realloc(T, sizeof(T), 0, "", false);
+	T* ptr = (T*)memory()->main_realloc(nullptr, sizeof(T), 0, "", false);
 	return new (ptr) T(p1, p2, p3, p4, p5, p6, p7, p8);
 }
 // new(9)
 template <class T, class P1, class P2, class P3, class P4, class P5, class P6, class P7, class P8, class P9>
-inline T* u_new(const P1& p1, const P2& p2, const P3& p3, const P4& p4, const P5& p5, const P6& p6, const P7& p7, const P8& p8, const P8& p9) 
+inline T* u_new(const P1& p1, const P2& p2, const P3& p3, const P4& p4, const P5& p5, const P6& p6, const P7& p7, const P8& p8, const P9& p9)
 {
-	T* ptr = (T*)memory().main_realloc(T, sizeof(T), 0, "", false);
+	T* ptr = (T*)memory()->main_realloc(nullptr, sizeof(T), 0, "", false);
 	return new (ptr) T(p1, p2, p3, p4, p5, p6, p7, p8, p9);
 }
 #endif // DEBUG_MEMORY_NAME
@@ -264,7 +265,7 @@ struct u_special_free
 	{
 		void* _real_ptr = dynamic_cast<void*>(ptr);
 		ptr->~T();
-		memory().main_realloc(0, sizeof(T), 0, "", false);
+		memory()->main_realloc(_real_ptr, 0, 0, "", false);
 	}
 };
 
@@ -274,7 +275,7 @@ struct u_special_free<false, T>
 	inline void operator()(T*& ptr)
 	{
 		ptr->~T();
-		memory().main_realloc(0, sizeof(T), 0, "", false);
+		memory()->main_realloc(ptr, 0, 0, "", false);
 	}
 };
 

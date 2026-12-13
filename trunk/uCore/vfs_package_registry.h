@@ -1,10 +1,11 @@
 #pragma once
 
-namespace vfs 
+namespace vfs
 {
+	// Registry of mounted VFS package archives (.vfx) across up to 8 priority layers.
 	class package_registry
 	{
-		struct file 
+		struct file
 		{
 			str_shared name;
 
@@ -25,9 +26,8 @@ namespace vfs
 
 			u32 duplicates;
 			u32 link_layer;
-
 		};
-		struct package 
+		struct package
 		{
 			str_shared name;
 			str_shared path;
@@ -60,26 +60,32 @@ namespace vfs
 		u64 dlc_downloaded();
 		u64 format();
 		u64 level_downloaded(const char* name);
-		
+
+		// Reads a single file entry descriptor from istream, resolving name and package base_id.
 		void load_filedesc(file* F, u64* name, vfs::ireader* istream, u32* base_id);
-		void load_name(u64* dest, vfs::ireader, u16 size, u8 crc);
+		// Decodes a file/folder name of size bytes from istream and verifies its 8-bit CRC.
+		void load_name(u64* dest, vfs::ireader* istream, u16 size, u8 crc);
+		// Mounts a patch/archive file at path into the given priority layer.
 		u64 load_patch(const char* path, u32 layer);
+		// Scans and loads the package tree from the root directory path.
 		void load_tree(char* path);
 
 		guid* package_guid(guid* result);
 
+		// Opens and initializes metadata/levels for package P from path.
 		void prepare_package(package* P, const char* path);
 		// Debug function
 		void reopen_packages() {}
 		vfs::ireader ropen(vfs::ireader* result, const char* fn);
 
-
+		// Finds a file entry by path at or above the nearest layer threshold, optionally returning its layer.
 		file* find(const char* path, u32 nearest, u32* layer);
 		file* find(str_shared path, u32 nearest);
+		// Recursive/layered lookup starting at layer and file node current for path.
 		file* find(u32 layer, file* current, const char* path, u32 nearest, u32* _layer);
+		// Walks linked entries to find the closest override at or above nearest layer.
 		file* find_nearest(u32 layer, file* F, u32 nearest);
+		// Follows duplicate/override links from F to the final (oldest) entry.
 		file* find_tail(file* F);
-
-
 	};
 }

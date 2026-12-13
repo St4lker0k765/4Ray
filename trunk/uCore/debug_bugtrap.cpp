@@ -27,29 +27,27 @@ void bugtrap_show()
     }
 }
 
-void __stdcall bugtrap_handler(INT_PTR nErrHandlerParam)
+void __stdcall bugtrap_handler(INT_PTR)
 {
-    const char* DialogMessage; // rax
-    str_shared result; // [rsp+38h] [rbp+10h] BYREF
-
-    DialogMessage = (const char*)BT_GetDialogMessage(BTDM_INTRO2);
-    if (!DialogMessage || (rlog("BUGTRAP message [%s]", DialogMessage), !*DialogMessage))
-    {
-        if (g_levelname._get() && g_levelname.size())
-            BT_SetDialogMessage(BTDM_INTRO2, (LPCTSTR)g_levelname.c_str());
-    }
-    log_flush(&result);
+	const char* dialog_message = reinterpret_cast<const char*>(BT_GetDialogMessage(BTDM_INTRO2));
+	if (!dialog_message || (rlog("BUGTRAP message [%s]", dialog_message), !*dialog_message))
+	{
+		if (g_levelname._get() && g_levelname.size())
+			BT_SetDialogMessage(BTDM_INTRO2, reinterpret_cast<LPCTSTR>(g_levelname.c_str()));
+	}
+	str_shared result;
+	log_flush(&result);
 }
 
-_purecall_handler on_purecall()
+void __cdecl on_purecall()
 {
-    R_ASSERT2(false, "pure virtual function call");
+	R_ASSERT2(false, "pure virtual function call");
 }
 
 void bugtrap_attach_thread()
 {
-    _set_purecall_handler(on_purecall());
-    set_terminate(BT_CallCppFilter);
+	_set_purecall_handler(on_purecall);
+	set_terminate(BT_CallCppFilter);
 }
 
 void bugtrap_message(const char* msg)
@@ -119,6 +117,6 @@ void bugtrap_attach_process()
         rlog("added %s [%s]", "pdb", pdbName);
         BT_AddLogFile((LPCTSTR)pdbName);
     }
-    str_shared v8;
-    log_flush(&v8);
+	str_shared flush_result;
+	log_flush(&flush_result);
 }
