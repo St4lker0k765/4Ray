@@ -55,7 +55,7 @@ bool vfs::exists_os_impl(string_path* path, const char* _fn, int file, u32* size
 	return vfs::exist_os_path(*path, file, size) != 0;
 }
 
-bool vfs::exists_os(const char* fn)
+int vfs::exists_os(const char* fn)
 {
 	string_path path{};
 	return vfs::exists_os_impl(&path, fn, 1, nullptr);
@@ -85,10 +85,15 @@ void vfs::path_build_os(const char* path)
 	}
 }
 
-bool vfs::file_copy_os(const char* src, const char* dest, const int overwrite)
+int vfs::file_copy_os(const char* src, const char* dest, const int overwrite)
 {
 	vfs::path_build_os(dest);
 	return CopyFileA(src, dest, overwrite == 0) != FALSE;
+}
+
+u_string<32> vfs::append_name_prefix(const char* fn)
+{
+	return u_string<32>(fn ? fn : "");
 }
 
 u64 vfs::package_version()

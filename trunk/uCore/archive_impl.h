@@ -1,10 +1,10 @@
 #pragma once
 
 template <typename T>
-class archive_array_base : public intrusive_base
+class archive_array_base : public intrusive_base_pool
 {
 private:
-	typedef intrusive_ptr<T> ClassPtr;
+	typedef gtl::intrusive_ptr<T, intrusive_base_pool, gtl::intrusive_default_functionality, gtl::thread_unsafe_inc_dec<intrusive_base_pool>> ClassPtr;
 protected:
 
 	u64 _attr_flag = 0;
@@ -12,9 +12,9 @@ protected:
 	ClassPtr _item_acrhive = nullptr;
 	u32 _item_idx = 0;
 public:
+	u32 _count = 0;
 	const char* _key_format = "";
 	const char* _caption_format = "";
-	u32 _count = 0;
 public:
 	virtual inline void construct(ClassPtr array_archive, u64 attr_flag)
 	{
@@ -51,7 +51,7 @@ class archive_array_impl : public archive_array_base<T>
 {
 private:
 	typedef archive_array_base<T> inherited;
-	typedef intrusive_ptr<T> ClassPtr;
+	typedef gtl::intrusive_ptr<T, intrusive_base_pool, gtl::intrusive_default_functionality, gtl::thread_unsafe_inc_dec<intrusive_base_pool>> ClassPtr;
 public:
 	virtual inline void construct(ClassPtr array_archive, u64 attr_flag)
 	{

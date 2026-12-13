@@ -4,7 +4,7 @@
 namespace vfs
 {
 	static volatile long rcount = 0;
-	static volatile long rtime = 0;
+	UCORE_API volatile long rtime = 0;
 	static int wcount = 0;
 }
 
@@ -54,6 +54,16 @@ vfs::ireader* vfs::ropen_os(vfs::ireader* result, char* fn)
 	return out;
 }
 
+gtl::intrusive_ptr<vfs::ireader> vfs::ropen_os(const char* fn)
+{
+	return vfs::ropen_os(nullptr, const_cast<char*>(fn));
+}
+
+gtl::intrusive_ptr<vfs::ireader> vfs::ropen(const char* fn)
+{
+	return vfs::ropen(nullptr, fn);
+}
+
 vfs::ireader* vfs::ropen(vfs::ireader* result, const char* fn)
 {
 	vfs::ireader* opened = vfs::ropen_os(result, const_cast<char*>(fn));
@@ -79,6 +89,26 @@ vfs::iwriter* vfs::wopen_os(vfs::iwriter* result, const char* fn)
 vfs::iwriter* vfs::wopen_safe(vfs::iwriter* result, const char* fn, const int /*__formal*/)
 {
 	return vfs::wopen_os(result, fn);
+}
+
+gtl::intrusive_ptr<vfs::iwriter> vfs::wopen_os(const char* fn)
+{
+	return vfs::wopen_os(nullptr, fn);
+}
+
+vfs::iwriter* vfs::wopen_os_buf(vfs::iwriter* result, const char* fn, u32 /*buf_size*/)
+{
+	return vfs::wopen_os(result, fn);
+}
+
+gtl::intrusive_ptr<vfs::iwriter> vfs::wopen_os_buf(const char* fn, u32 buf_size)
+{
+	return vfs::wopen_os_buf(nullptr, fn, buf_size);
+}
+
+gtl::intrusive_ptr<vfs::iwriter> vfs::wopen_ex(const char* fn)
+{
+	return reinterpret_cast<vfs::iwriter*>(vfs::wopen_ex(static_cast<intrusive_base*>(nullptr), fn));
 }
 
 intrusive_base* vfs::wopen_ex(intrusive_base* result, const char* fn)
@@ -115,7 +145,7 @@ void vfs::rbuffered_os(const char* fn, const fastdelegate::FastDelegate<bool (vo
 	vfs::ireader* r = vfs::ropen_os(&reader_storage, const_cast<char*>(fn));
 	if (r && r->data())
 	{
-		(*cb)(const_cast<u8*>(r->data()), r->length());
+		(*cb)(const_cast<void*>(r->data()), r->length());
 	}
 }
 
@@ -140,5 +170,18 @@ void vfs::rbuffered(const char* fn, const fastdelegate::FastDelegate<bool (void*
 	{
 		const long elapsed_ms = static_cast<long>(1000 * (end_pc.QuadPart - start_pc.QuadPart) / platform.qpc.per_second);
 		_InterlockedExchangeAdd(&vfs::rtime, elapsed_ms);
+	}
+}
+
+void vfs::rbuffered(const char* fn, fastdelegate::FastDelegate<bool (void*&, u64)> cb)
+{
+	if (!cb)
+		return;
+	vfs::ireader reader_storage;
+	vfs::ireader* r = vfs::ropen_os(&reader_storage, const_cast<char*>(fn));
+	if (r && r->data())
+	{
+		void* ptr = const_cast<void*>(r->data());
+		cb(ptr, static_cast<u64>(r->length()));
 	}
 }

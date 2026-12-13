@@ -1,13 +1,13 @@
 #include "stdafx.h"
 
-u32 base64_ascii_len(u32 len)
+UCORE_API u32 base64_ascii_len(u32 len)
 {
 	const u32 bytes = (8 * len + 5) / 6;
 	const u32 pad = (bytes & 3) ? (4 - (bytes & 3)) : 0;
 	return bytes + pad + 1;
 }
 
-const char* base64_encode(const char* buf, u32 len, char* out, u32 out_len)
+UCORE_API const char* base64_encode(const char* buf, u32 len, char* out, u32 out_len)
 {
 	static constexpr char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -65,7 +65,7 @@ namespace
 	}
 }
 
-int base64_decode(const char* buf, u32 len, char* out, u32& out_len)
+UCORE_API int base64_decode(const char* buf, u32 len, char* out, u32& out_len)
 {
 	R_ASSERT(buf);
 	R_ASSERT(len);

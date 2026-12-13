@@ -3,10 +3,24 @@
 #include "../3rd-party/BugTrap/BugTrap.h"
 #include <direct.h>
 
-void log_flush(str_shared* result)
+namespace
+{
+	void to_wide(const char* src, wchar_t* dst, int dst_count)
+	{
+		if (!dst || dst_count <= 0)
+			return;
+		dst[0] = L'\0';
+		if (!src || !*src)
+			return;
+		MultiByteToWideChar(CP_ACP, 0, src, -1, dst, dst_count);
+		dst[dst_count - 1] = L'\0';
+	}
+}
+
+str_shared log_flush()
 {
     Log->flush_to_hdd();
-    result = &Log->fname;
+    return Log->fname;
 }
 
 void bugtrap_show()
@@ -18,8 +32,11 @@ void bugtrap_show()
         Context.ContextFlags = CONTEXT_FULL;
         if (GetThreadContext(BTHandle, &Context))
         {
+            EXCEPTION_RECORD er = {};
+            er.ExceptionCode = 0xE0000001;
+            er.ExceptionAddress = reinterpret_cast<PVOID>(Context.Rip);
             _EXCEPTION_POINTERS ep;
-            ep.ExceptionRecord = 0;
+            ep.ExceptionRecord = &er;
             ep.ContextRecord = &Context;
             BT_SehFilter(&ep);
             CloseHandle(BTHandle);
@@ -33,10 +50,13 @@ void __stdcall bugtrap_handler(INT_PTR)
 	if (!dialog_message || (rlog("BUGTRAP message [%s]", dialog_message), !*dialog_message))
 	{
 		if (g_levelname._get() && g_levelname.size())
-			BT_SetDialogMessage(BTDM_INTRO2, reinterpret_cast<LPCTSTR>(g_levelname.c_str()));
+		{
+			wchar_t wlevel[512];
+			to_wide(g_levelname.c_str(), wlevel, 512);
+			BT_SetDialogMessage(BTDM_INTRO2, wlevel);
+		}
 	}
-	str_shared result;
-	log_flush(&result);
+	str_shared result = log_flush();
 }
 
 void __cdecl on_purecall()
@@ -52,7 +72,9 @@ void bugtrap_attach_thread()
 
 void bugtrap_message(const char* msg)
 {
-    BT_SetDialogMessage(BTDM_INTRO2, (LPCTSTR)msg);
+    wchar_t wmsg[1024];
+    to_wide(msg, wmsg, 1024);
+    BT_SetDialogMessage(BTDM_INTRO2, wmsg);
 }
 
 void bugtrap_attach_process()
@@ -87,17 +109,21 @@ void bugtrap_attach_process()
     _getcwd(Destination, sizeof(Destination));
     strcat_s(Destination, sizeof(Destination), "\\");
     BT_SetPreErrHandler(bugtrap_handler, 0);
-    BT_SetReportFilePath((LPCTSTR)Destination);
+    wchar_t wbuf[1024];
+    to_wide(Destination, wbuf, 1024);
+    BT_SetReportFilePath(wbuf);
 
     string1024 logName;
     sprintf_s(logName, sizeof(logName), "%s%s", Destination, log_fname);
     rlog("added %s [%s]", "rlog", logName);
-    BT_AddLogFile((LPCTSTR)logName);
+    to_wide(logName, wbuf, 1024);
+    BT_AddLogFile(wbuf);
 
     string1024 userCfg;
     sprintf_s(userCfg, sizeof(userCfg), "%s%s", Destination, "user.cfg");
     rlog("added %s [%s]", "cfg", userCfg);
-    BT_AddLogFile((LPCTSTR)userCfg);
+    to_wide(userCfg, wbuf, 1024);
+    BT_AddLogFile(wbuf);
 
     string_path moduleFN;
     moduleFN[0] = 0;
@@ -107,16 +133,17 @@ void bugtrap_attach_process()
         string1024 executable;
         sprintf_s(executable, sizeof(executable), "%s", moduleFN);
         rlog("added %s [%s]", "exe", executable);
-        BT_AddLogFile((LPCTSTR)executable);
+        to_wide(executable, wbuf, 1024);
+        BT_AddLogFile(wbuf);
 
-        u_string module_no_ext;
+        u_string<32> module_no_ext;
         module_no_ext.sz_replace_file_ext(moduleFN, ".pdb");
 
         string1024 pdbName;
         sprintf_s(pdbName, sizeof(pdbName), "%s", module_no_ext.c_str());
         rlog("added %s [%s]", "pdb", pdbName);
-        BT_AddLogFile((LPCTSTR)pdbName);
+        to_wide(pdbName, wbuf, 1024);
+        BT_AddLogFile(wbuf);
     }
-	str_shared flush_result;
-	log_flush(&flush_result);
+	str_shared flush_result = log_flush();
 }

@@ -6,12 +6,45 @@ u32 build_number();
 
 void flusher(const char* s)
 {
-    Log->flush_to_hdd();
+    if (Log)
+        Log->flush_to_hdd();
 }
 
 void log_add_callback(LogCallback callback)
 {
+    if (!Log)
+        Log = new logger();
     Log->callbacks.push_back(callback);
+}
+
+void log_clear_callbacks()
+{
+    if (Log)
+        Log->callbacks.clear();
+}
+
+void log_lock()
+{
+    if (Log)
+        Log->lock();
+}
+
+void log_unlock()
+{
+    if (Log)
+        Log->unlock();
+}
+
+u_vector32<str_shared, allocator_t, u32>& log_file()
+{
+    static u_vector32<str_shared, allocator_t, u32> s_log_strings;
+    s_log_strings.clear();
+    if (Log)
+    {
+        for (u32 i = 0; i < Log->strings.size(); ++i)
+            s_log_strings.push_back(Log->strings[i]);
+    }
+    return s_log_strings;
 }
 
 void log_create(bool no_log)
@@ -80,7 +113,7 @@ void rlog(const char* format, ...)
     }
     else
     {
-        u_string str;
+        u_string<32> str;
         str.vset(format, va);
         slog(str.c_str());
     }
@@ -174,6 +207,7 @@ void logger::flush_to_hdd()
     {
         if (!flush_forced)
         {
+            rlog("*** Test build. uCore_m ***");
             rlog("log flushed to [%s]", fname.c_str());
             rlog("%s build %d[SVN=%s], %s, %s\n", "uCore :: 4A platform", build_number(), core.game_version.c_str(), __DATE__, __TIME__);
         }

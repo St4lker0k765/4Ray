@@ -42,7 +42,7 @@ template <typename T, int Debug>
 class archive_array_stream : public archive_array_base<T>
 {
 	typedef archive_array_base<T> inherited;
-	typedef intrusive_ptr<T> ClassPtr;
+	typedef gtl::intrusive_ptr<T, intrusive_base_pool, gtl::intrusive_default_functionality, gtl::thread_unsafe_inc_dec<intrusive_base_pool>> ClassPtr;
 
 public:
 	static archive_array_stream<T, Debug>* create(
@@ -192,7 +192,7 @@ protected:
 			w_debug_info_impl(fl, key, type_info);
 	}
 
-	void r_stringz(u64 fl, u_string& p) { reader(fl).r_stringz(p); }
+	void r_stringz(u64 fl, u_string<32>& p) { reader(fl).r_stringz(p); }
 	void r_stringz(u64 fl, char* p, u32 max_sz) { reader(fl).r_stringz(p, max_sz); }
 	void r_stringz(u64 fl, str_shared& p, str_type t);
 
@@ -206,7 +206,7 @@ protected:
 		str_shared s(p ? p : "");
 		w_stringz(fl, s);
 	}
-	void w_stringz(u64 fl, const u_string& p) { w_stringz(fl, p.c_str()); }
+	void w_stringz(u64 fl, const u_string<32>& p) { w_stringz(fl, p.c_str()); }
 	void w_stringz(u64 fl, const str_shared& p);
 
 	void read_begin(vfs::ireader* data, const vfs::reader_base& reader, archive_stable* stable);
@@ -229,7 +229,7 @@ public:
 	{
 		return _readers[0].elapsed() <= 0;
 	}
-	bool is_text() override { return false; }
+	int is_text() const override { return 0; }
 	bool enum_sections(bool, bool) override { return false; }
 	void delete_section(const char*) override {}
 	void skip_section(u64 fl, const char* key) override;
@@ -357,7 +357,7 @@ public:
 		r_stringz(fl, res, type);
 		return res;
 	}
-	void r_str(u64 fl, const char* key, u_string* result) override
+	void r_str(u64 fl, const char* key, u_string<32>* result) override
 	{
 		r_debug_info(fl, key, "u_string");
 		if (result)
@@ -458,8 +458,8 @@ public:
 	{
 		return do_r_section_s(this, fl, key);
 	}
-	intrusive_ptr<archive_array_base<archive>>* r_array_s(u64 fl, const char* key, const char* value_key_format, bool sort_needed) override;
-	intrusive_ptr<archive_array_base<archive>>* r_array_i_s(u64 fl, const char* value_key_format, bool sort_needed) override;
+	intrusive_ptr<archive_array_base<archive>> r_array_s(u64 fl, const char* key, const char* value_key_format, bool sort_needed) override;
+	intrusive_ptr<archive_array_base<archive>> r_array_i_s(u64 fl, const char* value_key_format, bool sort_needed) override;
 
 	void r_u8_array(u64 fl, const char* key, u8* arr, u32* arr_size) override;
 	void r_u8_array(u64 fl, const char* key, u_vector<u8>* arr) override;
@@ -482,7 +482,7 @@ public:
 		return res;
 	}
 	u32 r_choose_array(u64 fl, const char* key, u_vector<str_shared>* res, archive_def::array_item_type type) override;
-	u32 r_choose_array(u64 fl, const char* key, u_string* res, archive_def::array_item_type type) override;
+	u32 r_choose_array(u64 fl, const char* key, u_string<32>* res, archive_def::array_item_type type) override;
 
 	void w_version(u16 version) override
 	{
@@ -621,7 +621,7 @@ public:
 		w_debug_info(fl, key, "str_shared");
 		w_stringz(fl, value);
 	}
-	void w_str(u64 fl, const char* key, const char*, const u_string value, const u_token*, int) override
+	void w_str(u64 fl, const char* key, const char*, const u_string<32> value, const u_token*, int) override
 	{
 		w_debug_info(fl, key, "u_string");
 		w_stringz(fl, value);
@@ -636,7 +636,7 @@ public:
 		w_debug_info(fl, key, "str_shared");
 		w_stringz(fl, value);
 	}
-	void w_str(u64 fl, const char* key, const char*, const u_string value, const char*, int) override
+	void w_str(u64 fl, const char* key, const char*, const u_string<32> value, const char*, int) override
 	{
 		w_debug_info(fl, key, "u_string");
 		w_stringz(fl, value);
@@ -779,7 +779,7 @@ public:
 		w_str(fl, key, caption, val ? *val : str_shared{}, static_cast<const char*>(nullptr), 0);
 	}
 	void w_choose_array(u64 fl, const char* key, const char* caption, const u_vector<str_shared> val, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>*, const intrusive_ptr<choose::fill_data>*) override;
-	void w_choose_array(u64 fl, const char* key, const char* caption, const u_string val, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>*, const intrusive_ptr<choose::fill_data>*) override;
+	void w_choose_array(u64 fl, const char* key, const char* caption, const u_string<32> val, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>*, const intrusive_ptr<choose::fill_data>*) override;
 };
 
 // Concrete pooled binary stream archive implementation.
@@ -793,11 +793,13 @@ public:
 
 	void destroy_me() override;
 	void dtr_archive() override { destroy_me(); }
-	const char* archive_id() override { return "stream"; }
+	const char* archive_id() const override { return "stream"; }
 };
 
 ARCHIVE_PTR create_archive_stream(vfs::ireader* data, const vfs::reader_base& reader, archive_stable* stable);
+UCORE_API ARCHIVE_PTR create_archive_stream(const gtl::intrusive_ptr<vfs::ireader>& data, const vfs::reader_base& reader, archive_stable* stable);
 ARCHIVE_PTR create_archive_stream(vfs::iwriter* w, u8 modes, archive_stable* stable);
+UCORE_API ARCHIVE_PTR create_archive_stream(const gtl::intrusive_ptr<vfs::iwriter>& w, u8 modes, archive_stable* stable);
 ARCHIVE_PTR create_archive_stream(u32 arch_chunk_idx, const vfs::reader_base& reader, archive& parent, u64 fl, const char* key);
 ARCHIVE_PTR create_archive_stream(u32 arch_chunk_idx, vfs::iwriter* w, archive& parent, u64 fl, const char* key);
 

@@ -61,16 +61,16 @@ namespace
 	}
 }
 
-vfs::sb_file::sb_file(const str_shared& fname, u32 bufsize, u8* buf, int not_packaged)
+vfs::sb_file::sb_file(const str_shared& fname, u32 bufsize, void* buf, int not_packaged)
 	: base_buffered_file(fname), _not_packaged(not_packaged)
 {
 	R_ASSERT(bufsize && (bufsize % BLKALIGN) == 0);
 
 	buffer_mine = (buf == nullptr) ? 1 : 0;
 	if (!buf)
-		buf = reinterpret_cast<u8*>(memory()->xmem_realloc(nullptr, bufsize, 0x80u, "file-buffer"));
+		buf = reinterpret_cast<u8*>(memory().xmem_realloc(nullptr, bufsize, 0x80u, "file-buffer"));
 
-	buffer = buf;
+	buffer = static_cast<u8*>(buf);
 	R_ASSERT(buffer);
 
 	buffer_size = bufsize;
@@ -86,7 +86,7 @@ vfs::sb_file::~sb_file()
 {
 	if (buffer_mine && buffer)
 	{
-		memory()->xmem_realloc(reinterpret_cast<char*>(buffer), 0, 0, "file-buffer");
+		memory().xmem_realloc(reinterpret_cast<char*>(buffer), 0, 0, "file-buffer");
 		buffer = nullptr;
 	}
 
@@ -118,7 +118,7 @@ void vfs::sb_file::IO()
 		fn.c_str());
 }
 
-void vfs::sb_file::read(void* dest, u32 size)
+void vfs::sb_file::read(void* const dest, u32 size)
 {
 	R_ASSERT(dest && size);
 	R_ASSERT((offset + size) <= f_size);
@@ -140,4 +140,35 @@ void vfs::sb_file::read(void* dest, u32 size)
 		dst += chunk;
 		remaining -= chunk;
 	}
+}
+
+vfs::db_file::db_file(const str_shared& fname, u32 bufsize, int not_packaged)
+	: base_buffered_file(fname)
+{
+	_impl = new sb_file(fname, bufsize, nullptr, not_packaged);
+	f_size = _impl->length();
+}
+
+vfs::db_file::~db_file()
+{
+	delete _impl;
+	_impl = nullptr;
+}
+
+void vfs::db_file::advance(u32 size)
+{
+	_impl->advance(size);
+	offset = _impl->tell();
+}
+
+void vfs::db_file::read(void* const dest, u32 size)
+{
+	_impl->read(dest, size);
+	offset = _impl->tell();
+}
+
+void vfs::db_file::seek(u32 offset_from_the_beginning)
+{
+	_impl->seek(offset_from_the_beginning);
+	offset = _impl->tell();
 }

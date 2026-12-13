@@ -66,7 +66,7 @@ void vfs::tracer::begin()
 	if (!strstr(params, "-trace") || strstr(params, "-editor"))
 	{
 		if (strstr(params, "-trcdbg"))
-			Stream.tr = u_new<u_map<str_shared, u_map<u_string, bool>>>();
+			Stream.tr = u_new<u_map<str_shared, u_map<u_string<32>, bool>>>();
 	}
 	else
 	{
@@ -88,14 +88,14 @@ void vfs::tracer::begin()
 		}
 		Source[map_len] = '\0';
 
-		u_string file_path;
+		u_string<32> file_path;
 		file_path.assign(Source);
 		file_path.trim();
 		file_path.lwr();
 		_map_name = file_path.c_str();
 
 		const char* out = _output_dir.size() ? _output_dir.c_str() : "\\";
-		u_string trace_path;
+		u_string<32> trace_path;
 		trace_path.set("%slogs\\trace\\%s.trace", out, _map_name.c_str());
 
 		vfs::path_build_os(trace_path.c_str());
@@ -108,7 +108,7 @@ void vfs::tracer::begin()
 	{
 		Stream.making_branch = true;
 		if (!Stream.tr)
-			Stream.tr = u_new<u_map<str_shared, u_map<u_string, bool>>>();
+			Stream.tr = u_new<u_map<str_shared, u_map<u_string<32>, bool>>>();
 	}
 
 	Stream.trace_allowed = true;
@@ -121,10 +121,10 @@ void vfs::tracer::end()
 		fclose(Stream.F);
 		Stream.F = nullptr;
 
-		u_string dst;
+		u_string<32> dst;
 		dst.set("%strace\\%s.trace", "logs\\", _map_name.c_str());
 
-		u_string src;
+		u_string<32> src;
 		const char* o_dir = _output_dir.size() ? _output_dir.c_str() : "\\";
 		src.set("%slogs\\trace\\%s.trace", o_dir, _map_name.c_str());
 
@@ -179,14 +179,26 @@ void vfs::tracer::file(const char* name)
 	}
 }
 
-u_string vfs::tracer::file_name(u_string& result, const char* map)
+u_string<32> vfs::tracer::file_name(const char* map)
+{
+	u_string<32> res;
+	return file_name(res, map);
+}
+
+u_string<32> vfs::tracer::file_name(u_string<32>& result, const char* map)
 {
 	const char* out = _output_dir.size() ? _output_dir.c_str() : "\\";
 	result.set("%slogs\\trace\\%s.trace", out, map ? map : "");
 	return result;
 }
 
-u_string vfs::tracer::file_name2(u_string& result, const char* map)
+u_string<32> vfs::tracer::file_name2(const char* map)
+{
+	u_string<32> res;
+	return file_name2(res, map);
+}
+
+u_string<32> vfs::tracer::file_name2(u_string<32>& result, const char* map)
 {
 	result.set("%strace\\%s.trace", "logs\\", map ? map : "");
 	return result;
@@ -200,6 +212,10 @@ void vfs::tracer::font(const char* name)
 void vfs::tracer::fxa(const char* name)
 {
 	trace_resource(_enabled, _types[rt_fxa], rt_fxa, name);
+}
+
+void vfs::tracer::get_branch_files(u_vector<u_vector32<str_shared, allocator_t, u32>, allocator_t, u16>& /*list*/)
+{
 }
 
 void vfs::tracer::get_branch_files(u_vector<str_shared>* list)
@@ -287,7 +303,7 @@ void vfs::tracer::music(const char* name)
 	trace_resource(_enabled, _types[rt_music], rt_music, name);
 }
 
-void vfs::tracer::output_dir(str_shared dir)
+void vfs::tracer::output_dir(const str_shared& dir)
 {
 	_output_dir = dir;
 }
@@ -422,7 +438,7 @@ void vfs::log_resource(const str_shared* type, const char* name, bool force_trac
 	{
 		s_log_res_mutex.lock();
 		auto type_it = Stream.tr->find(*type);
-		const u_string key(name);
+		const u_string<32> key(name);
 		if (type_it != Stream.tr->end() && type_it->second.find(key) != type_it->second.end())
 		{
 			s_log_res_mutex.unlock();

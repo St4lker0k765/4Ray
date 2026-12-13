@@ -61,8 +61,8 @@ void u_platform::initialize_end()
 	cycles.overhead = overhead >> 6;
 
 	SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
-	urandom::primary::seed(timeGetTime());
-	urandom::game::seed(timeGetTime());
+	urandom::primary.seed(timeGetTime());
+	urandom::game.seed(timeGetTime());
 
 	cycles.per_second -= cycles.overhead;
 	const u64 per_second = cycles.per_second;

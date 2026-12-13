@@ -151,7 +151,7 @@ inline void archive_text<Derived, Base>::r_str_entry(const archive_text_internal
 }
 
 template <typename Derived, typename Base>
-inline void archive_text<Derived, Base>::r_str_entry(const archive_text_internal::entry& e, const char* key, u_string& result) const
+inline void archive_text<Derived, Base>::r_str_entry(const archive_text_internal::entry& e, const char* key, u_string<32>& result) const
 {
 	char buf[4096]{};
 	R_ASSERT2(e.valuesize < sizeof(buf), key ? key : "string is too long");
@@ -382,7 +382,7 @@ inline str_shared archive_text<Derived, Base>::r_str(u64 fl, const char* key, st
 }
 
 template <typename Derived, typename Base>
-inline void archive_text<Derived, Base>::r_str(u64 fl, const char* key, u_string* result)
+inline void archive_text<Derived, Base>::r_str(u64 fl, const char* key, u_string<32>* result)
 {
 	u32 idx = 0;
 	if (!find_entry(archive_text_internal::eentry_type_str, key, idx))
@@ -470,26 +470,24 @@ inline void archive_text<Derived, Base>::r_guid(u64 fl, const char* key, guid* v
 }
 
 template <typename Derived, typename Base>
-inline intrusive_ptr<archive_array_base<archive>>* archive_text<Derived, Base>::r_array_s(u64 fl, const char* key, const char* value_key_format, bool sort_needed)
+inline intrusive_ptr<archive_array_base<archive>> archive_text<Derived, Base>::r_array_s(u64 fl, const char* key, const char* value_key_format, bool sort_needed)
 {
 	ARCHIVE_PTR sec = r_section_s(fl, key);
 	if (!sec)
-		return nullptr;
+		return {};
 	auto* arr = u_new<archive_array_impl_text<archive>>();
 	arr->construct(sec, fl, 0, true, sort_needed);
 	arr->_key_format = value_key_format;
-	++arr->m_ref_count;
-	return reinterpret_cast<intrusive_ptr<archive_array_base<archive>>*>(arr);
+	return intrusive_ptr<archive_array_base<archive>>(arr);
 }
 
 template <typename Derived, typename Base>
-inline intrusive_ptr<archive_array_base<archive>>* archive_text<Derived, Base>::r_array_i_s(u64 fl, const char* value_key_format, bool sort_needed)
+inline intrusive_ptr<archive_array_base<archive>> archive_text<Derived, Base>::r_array_i_s(u64 fl, const char* value_key_format, bool sort_needed)
 {
 	auto* arr = u_new<archive_array_impl_text<archive>>();
 	arr->construct(this, fl, 0, true, sort_needed);
 	arr->_key_format = value_key_format;
-	++arr->m_ref_count;
-	return reinterpret_cast<intrusive_ptr<archive_array_base<archive>>*>(arr);
+	return intrusive_ptr<archive_array_base<archive>>(arr);
 }
 
 template <typename Derived, typename Base>
@@ -644,7 +642,7 @@ inline void archive_text<Derived, Base>::r_fp32_array(u64 fl, const char* key, u
 template <typename Derived, typename Base>
 inline u32 archive_text<Derived, Base>::r_choose_array(u64 fl, const char* key, u_vector<str_shared>* res, archive_def::array_item_type)
 {
-	u_string s;
+	u_string<32> s;
 	r_str(fl, key, &s);
 	if (!res)
 		return 0;
@@ -658,7 +656,7 @@ inline u32 archive_text<Derived, Base>::r_choose_array(u64 fl, const char* key, 
 			res->push_back(str_shared(p));
 			break;
 		}
-		u_string part;
+		u_string<32> part;
 		part.assign(p, comma);
 		res->push_back(str_shared(part.c_str()));
 		p = comma + 1;
@@ -667,7 +665,7 @@ inline u32 archive_text<Derived, Base>::r_choose_array(u64 fl, const char* key, 
 }
 
 template <typename Derived, typename Base>
-inline u32 archive_text<Derived, Base>::r_choose_array(u64 fl, const char* key, u_string* res, archive_def::array_item_type)
+inline u32 archive_text<Derived, Base>::r_choose_array(u64 fl, const char* key, u_string<32>* res, archive_def::array_item_type)
 {
 	if (!res)
 		return 0;

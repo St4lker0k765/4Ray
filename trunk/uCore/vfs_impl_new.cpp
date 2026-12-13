@@ -24,7 +24,7 @@ vfs::x_reader& vfs::package_registry::package::get_handle()
 void vfs::package_registry::load_name(u64* dest, vfs::ireader* hdr, u16 size, u8 crc)
 {
 	R_ASSERT(hdr);
-	const u8* src = hdr->current_pointer();
+	const u8* src = static_cast<const u8*>(hdr->current_pointer());
 	hdr->advance(size);
 
 	const u32 crc32 = static_cast<u32>(crc) |

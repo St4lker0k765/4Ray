@@ -4,13 +4,13 @@
 #include <sys/utime.h>
 #include <ctime>
 
-bool vfs::exists(const char* fn)
+int vfs::exists(const char* fn)
 {
 	vfs::check_file_name(const_cast<char*>(fn));
 	return vfs::exists_os(fn);
 }
 
-bool vfs::folder_exists_os(const char* fn)
+int vfs::folder_exists_os(const char* fn)
 {
 	string_path path{};
 	vfs::make_path(&path, fn);
@@ -36,12 +36,12 @@ bool vfs::folder_exists_os(const char* fn)
 	return time_write != 0;
 }
 
-u32 vfs::file_delete_os(const char* fn)
+int vfs::file_delete_os(const char* fn)
 {
-	return static_cast<u32>(_unlink(fn));
+	return _unlink(fn);
 }
 
-u64 vfs::file_delete_ex(const char* fn)
+int vfs::file_delete_ex(const char* fn)
 {
 	string_path bak_path{};
 	sz_cpy(bak_path, sizeof(bak_path), fn);
@@ -113,7 +113,7 @@ u64 vfs::file_copy(const char* src, const char* dest)
 	return 1;
 }
 
-bool vfs::file_readonly_os(const char* fn)
+int vfs::file_readonly_os(const char* fn)
 {
 	const DWORD attr = GetFileAttributesA(fn);
 	return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_READONLY) != 0;
@@ -203,15 +203,15 @@ void vfs::file_age_os(const char* nm, u64 age)
 	_utime64(nm, &t);
 }
 
-u64 vfs::file_create_time_os(const char* fn)
+s64 vfs::file_create_time_os(const char* fn)
 {
 	_finddata64i32_t find_data{};
 	const intptr_t handle = _findfirst64i32(fn, &find_data);
 	if (handle == -1)
-		return static_cast<u64>(-1);
+		return -1;
 
 	_findclose(handle);
-	return static_cast<u64>(find_data.time_create);
+	return static_cast<s64>(find_data.time_create);
 }
 
 __time64_t vfs::local_time()
@@ -376,6 +376,23 @@ u64 vfs::file_list(
 		dest.end());
 
 	return static_cast<u64>(dest.size());
+}
+
+u32 vfs::file_list(
+	u_vector32<vfs::file, allocator_t, u32>& dest,
+	const char* path,
+	const char* mask,
+	int b_files,
+	int b_folders,
+	int b_clamp_ext,
+	int b_root_only,
+	fastdelegate::FastDelegate1<vfs::iterator_file&, int> cb)
+{
+	u_vector<vfs::file> tmp;
+	vfs::file_list(tmp, path, mask, b_files != 0, b_folders != 0, b_clamp_ext != 0, b_root_only != 0, cb ? &cb : nullptr);
+	for (const auto& f : tmp)
+		dest.push_back(f);
+	return dest.size();
 }
 
 u64 vfs::file_list(u_vector<vfs::file> dest, vfs::package_registry* package)

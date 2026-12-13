@@ -121,6 +121,7 @@
       <AdditionalDependencies>winmm.lib;dbghelp.lib;BugTrapD-x64.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ImportLibrary>$(SolutionDir)..\build\lib\$(Platform)\$(Configuration)\$(TargetName).lib</ImportLibrary>
       <AdditionalLibraryDirectories>$(SolutionDir)..\build\lib\$(Platform)\$(Configuration);$(ProjectDir)..\..\build\lib\$(Platform)\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <ModuleDefinitionFile>uCore_compat.def</ModuleDefinitionFile>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -140,6 +141,7 @@
       <AdditionalDependencies>winmm.lib;dbghelp.lib;BugTrap-x64.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ImportLibrary>$(SolutionDir)..\build\lib\$(Platform)\$(Configuration)\$(TargetName).lib</ImportLibrary>
       <AdditionalLibraryDirectories>$(SolutionDir)..\build\lib\$(Platform)\$(Configuration);$(ProjectDir)..\..\build\lib\$(Platform)\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <ModuleDefinitionFile>uCore_compat.def</ModuleDefinitionFile>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -194,6 +196,9 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="u_compressor.cpp" />
+    <ClCompile Include="u_console.cpp" />
+    <ClCompile Include="u_sdk_compat.cpp" />
+    <ClCompile Include="u_streaming.cpp" />
     <ClCompile Include="libplatform.cpp" />
     <ClCompile Include="u_string.cpp" />
     <ClCompile Include="vfs.cpp" />
@@ -268,6 +273,9 @@
     <ClInclude Include="uCore.h" />
     <ClInclude Include="utils.h" />
     <ClInclude Include="u_compressor.h" />
+    <ClInclude Include="u_console.h" />
+    <ClInclude Include="u_sdk_compat.h" />
+    <ClInclude Include="u_streaming.h" />
     <ClInclude Include="u_map.h" />
     <ClInclude Include="libplatform.h" />
     <ClInclude Include="librandom.h" />

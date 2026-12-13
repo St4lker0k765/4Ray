@@ -5,27 +5,27 @@
 threading::mutex::mutex(const char* name)
 {
 	_name = name;
-	InitializeCriticalSection(_os);
+	InitializeCriticalSection(&_os);
 }
 
 threading::mutex::~mutex()
 {
-	DeleteCriticalSection(_os);
+	DeleteCriticalSection(&_os);
 }
 
 void threading::mutex::lock()
 {
-	EnterCriticalSection(_os);
+	EnterCriticalSection(&_os);
 }
 
 bool threading::mutex::trylock()
 {
-	return TryEnterCriticalSection(_os);
+	return TryEnterCriticalSection(&_os) != 0;
 }
 
 void threading::mutex::unlock()
 {
-	LeaveCriticalSection(_os);
+	LeaveCriticalSection(&_os);
 }
 
 void threading::yield(u32 ms)
@@ -44,6 +44,15 @@ threading::spin_lock::spin_lock()
 	_lock = 0;
 }
 
+threading::spin_lock::spin_lock(const char* /*name*/)
+{
+	_lock = 0;
+}
+
+threading::spin_lock::~spin_lock()
+{
+}
+
 bool threading::spin_lock::check_lock(u32 value)
 {
 	return value == _lock;
@@ -51,7 +60,7 @@ bool threading::spin_lock::check_lock(u32 value)
 
 void threading::spin_lock::lock()
 {
-	while (_InterlockedCompareExchange((long*)_lock, -1L, 0L));
+	while (_InterlockedCompareExchange((long*)&_lock, -1L, 0L));
 }
 
 bool threading::spin_lock::locked()
@@ -61,7 +70,7 @@ bool threading::spin_lock::locked()
 
 bool threading::spin_lock::trylock()
 {
-	return _InterlockedCompareExchange((long*)_lock, -1L, 0L) == 0;
+	return _InterlockedCompareExchange((long*)&_lock, -1L, 0L) == 0;
 }
 
 void threading::spin_lock::unlock()
@@ -79,19 +88,19 @@ threading::semaphore::~semaphore()
 	CloseHandle(_os);
 }
 
-bool threading::semaphore::signal()
+int threading::semaphore::signal()
 {
 	return ReleaseSemaphore(_os, 1, nullptr);
 }
 
-bool threading::semaphore::signal(long cnt)
+int threading::semaphore::signal(unsigned int cnt)
 {
-	return ReleaseSemaphore(_os, cnt, nullptr);
+	return ReleaseSemaphore(_os, static_cast<LONG>(cnt), nullptr);
 }
 
-bool threading::semaphore::wait()
+int threading::semaphore::wait() const
 {
-	return WaitForSingleObject(_os, INT_MAX) == 0;
+	return WaitForSingleObject(_os, INFINITE) == 0;
 }
 
 bool threading::semaphore::trywait(u32 multiply)
@@ -133,3 +142,177 @@ void* threading::tls::value()
 {
 	return TlsGetValue(_index);
 }
+
+UCORE_API threading::spin_lock threading::thread_check_lock;
+UCORE_API segregated_storage<gtl::intrusive_base::shared_part_mt, 512, threading::spin_lock> gtl::shared_part_allocator;
+
+void threading::name(const char* thread_name)
+{
+	if (!thread_name)
+		return;
+#pragma pack(push, 8)
+	struct THREADNAME_INFO
+	{
+		DWORD dwType;
+		LPCSTR szName;
+		DWORD dwThreadID;
+		DWORD dwFlags;
+	};
+#pragma pack(pop)
+	THREADNAME_INFO info{ 0x1000, thread_name, static_cast<DWORD>(-1), 0 };
+	__try
+	{
+		RaiseException(0x406D1388u, 0, sizeof(info) / sizeof(ULONG_PTR), reinterpret_cast<ULONG_PTR*>(&info));
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER)
+	{
+	}
+}
+
+namespace
+{
+	struct spawn_ctx
+	{
+		fastdelegate::FastDelegate<void(void*)> func;
+		void* arg = nullptr;
+		const char* name = nullptr;
+	};
+
+	DWORD WINAPI spawn_trampoline(LPVOID param)
+	{
+		auto* ctx = static_cast<spawn_ctx*>(param);
+		if (ctx->name)
+			threading::name(ctx->name);
+		auto fn = ctx->func;
+		void* arg = ctx->arg;
+		delete ctx;
+		if (fn)
+			fn(arg);
+		return 0;
+	}
+}
+
+size_t threading::spawn(int /*realtime*/, fastdelegate::FastDelegate<void(void*)> func, const char* thread_name, u32 stack_size, void* arg)
+{
+	auto* ctx = new spawn_ctx{ func, arg, thread_name };
+	DWORD tid = 0;
+	HANDLE h = CreateThread(nullptr, stack_size, spawn_trampoline, ctx, 0, &tid);
+	return reinterpret_cast<size_t>(h);
+}
+
+void threading::sectionprofiler::commit() {}
+
+threading::sectionprofiler& threading::profiler()
+{
+	static sectionprofiler s_prof;
+	return s_prof;
+}
+
+threading::skip_dbg_lock::skip_dbg_lock() = default;
+threading::skip_dbg_lock::~skip_dbg_lock() = default;
+
+thread_check_first_usage::thread_check_first_usage() : _tid(GetCurrentThreadId()) {}
+thread_check_first_usage::thread_check_first_usage(const thread_check_first_usage& other) : _tid(other._tid) {}
+thread_check_first_usage& thread_check_first_usage::operator=(const thread_check_first_usage& other)
+{
+	_tid = other._tid;
+	return *this;
+}
+void thread_check_first_usage::validate() const {}
+
+thread_check_first_usage_nolock::thread_check_first_usage_nolock() = default;
+
+threading::taskpool::taskpool() : access("taskpool"), access_s("taskpool_s") {}
+threading::taskpool::taskpool(const taskpool&) : access("taskpool"), access_s("taskpool_s") {}
+threading::taskpool::~taskpool() { exitworkers(); }
+threading::taskpool& threading::taskpool::operator=(const taskpool&) { return *this; }
+
+void threading::taskpool::add(const fastdelegate::FastDelegate<void()>& t, int realtime)
+{
+	while (true)
+	{
+		access.lock();
+		const bool enqueued = realtime ? queue_r.write_tail(&t) : queue_n.write_tail(&t);
+		access.unlock();
+		if (enqueued)
+			break;
+		++num_overflows;
+		if (!execute_nrm())
+			yield(1);
+	}
+	if (num_waiters)
+		tasks.signal();
+}
+
+void threading::taskpool::add_sep(const fastdelegate::FastDelegate<void()>& t)
+{
+	access_s.lock();
+	queue_s.write_tail(&t);
+	access_s.unlock();
+	if (num_waiters)
+		tasks.signal();
+}
+
+bool threading::taskpool::empty()
+{
+	return queue_r.counter == 0 && queue_n.counter == 0 && queue_s.counter == 0;
+}
+
+bool threading::taskpool::execute_nrm()
+{
+	fastdelegate::FastDelegate<void()> fn;
+	bool has = false;
+	access.lock();
+	if (queue_r.counter)
+		has = queue_r.read(&fn);
+	else if (queue_n.counter)
+		has = queue_n.read(&fn);
+	access.unlock();
+	if (!has)
+		return false;
+	_InterlockedIncrement(reinterpret_cast<volatile long*>(&inprogress));
+	if (fn)
+		fn();
+	_InterlockedDecrement(reinterpret_cast<volatile long*>(&inprogress));
+	return true;
+}
+
+void threading::taskpool::execute_all_nrm()
+{
+	while (execute_nrm()) {}
+}
+
+bool threading::taskpool::execute_sep()
+{
+	fastdelegate::FastDelegate<void()> fn;
+	access_s.lock();
+	const bool has = queue_s.read(&fn);
+	access_s.unlock();
+	if (!has)
+		return false;
+	if (fn)
+		fn();
+	return true;
+}
+
+void threading::taskpool::execute_or_yield(u32 ms)
+{
+	if (!execute_nrm())
+		yield(ms);
+}
+
+void threading::taskpool::execute_or_yield_rtp(u32 mcs)
+{
+	if (!execute_nrm())
+		yield(mcs / 1000u);
+}
+
+int threading::taskpool::exist(const fastdelegate::FastDelegate<void()>& /*t*/, int /*realtime*/) { return 0; }
+int threading::taskpool::exist(void* /*obj*/, int /*realtime*/) { return 0; }
+void threading::taskpool::exitworkers() { exit_flag = 1; }
+int threading::taskpool::overflows() { return num_overflows; }
+u32 threading::taskpool::remove(const fastdelegate::FastDelegate<void()>& /*t*/, int /*realtime*/) { return 0; }
+u32 threading::taskpool::remove(void* /*obj*/, int /*realtime*/) { return 0; }
+u32 threading::taskpool::remove_func(const fastdelegate::FastDelegate<void()>& /*t*/, int /*realtime*/) { return 0; }
+void threading::taskpool::spawnworkers() {}
+void threading::taskpool::wait_signal(const semaphore& signal) { signal.wait(); }

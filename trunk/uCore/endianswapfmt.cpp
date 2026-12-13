@@ -122,7 +122,7 @@ void* EndianSwitchWorker(void* pData, void* pEnd, const char* format, int blockR
 	return data;
 }
 
-void endian_swap_worker(void* begin, void* end, const char* format, int repeat_count, const char** updated_fmt)
+UCORE_API void endian_swap_worker(void* begin, void* end, const char* format, int repeat_count, const char** updated_fmt)
 {
 	EndianSwitchWorker(begin, end, format, repeat_count, updated_fmt);
 }

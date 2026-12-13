@@ -7,7 +7,8 @@
 
 u64 vfs::exist_os_path(const char* path, const int file, u32* size)
 {
-	R_ASSERT(path && *path);
+	if (!path || !*path)
+		return 0;
 	R_ASSERT(file || !size); // Size output is only valid for file queries
 
 	_finddata_t r{};
@@ -99,7 +100,7 @@ const char* vfs::make_filter(string1024* dest, const char* info, char* ext)
 	return *dest;
 }
 
-u64 vfs::get_open_filename(
+int vfs::get_open_filename(
 	const char* title,
 	const char* init_dir,
 	char* buffer,

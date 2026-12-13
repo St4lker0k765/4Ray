@@ -4,24 +4,13 @@
 //////////////////////////////////////////////////////////////////////////
 typedef const char* str_c;
 //////////////////////////////////////////////////////////////////////////
-enum str_type : u16
-{
-	default_string = 0,
-	object_clsid,
-	script_clsid,
-	locator_id,
-	sdata_key,
-	texture_set,
-	type_count,
-};
-//////////////////////////////////////////////////////////////////////////
 #pragma warning(disable : 4200)
 struct __declspec(align(8)) UCORE_API	str_value
 {
 	str_value*			next;
-	u32					refs;
+	volatile long		refs;
 	u16					length;
-	str_type			str_type;
+	u16					str_type;
 	u32					crc;
 	char				value[];
 };
@@ -31,37 +20,58 @@ struct		UCORE_API	str_value_cmp
 };
 #pragma warning(default : 4200)
 //////////////////////////////////////////////////////////////////////////
-class					str_shared
+class UCORE_API			str_shared
 {
+public:
+	enum str_type : u16
+	{
+		default_string = 0,
+		object_clsid,
+		script_clsid,
+		locator_id,
+		sdata_key,
+		texture_set,
+		type_count,
+	};
+	static const str_shared empty;
 private:
 	str_value* p_;
 protected:
 	// ref-counting
-	void				_dec() { if (0 == p_) return;	p_->refs--; 	if (0 == p_->refs)	p_ = 0; }
+	void				_dec() { if (0 == p_) return; if (_InterlockedDecrement(&p_->refs) == 0) p_ = 0; else p_ = p_; }
 public:
-	void				_set(str_c rhs, str_type type = default_string);
-	void				_set(str_shared const& rhs) { str_value* v = rhs.p_; if (0 != v) v->refs++; _dec(); p_ = v; }
-	const str_value* _get()	const { return p_; }
+	void				_set(str_value* rhs);
+	void				_set(str_c rhs, u16 type = default_string);
+	void				_set(u32 len, str_c rhs, u16 type = default_string);
+	void				_set(str_shared const& rhs, u16 type);
+	void				_set(str_shared const& rhs) { str_value* v = rhs.p_; if (0 != v) _InterlockedIncrement(&v->refs); _dec(); p_ = v; }
+	const str_value*	_get() const { return p_; }
 public:
 	// construction
 	str_shared() { p_ = 0; }
-	str_shared(str_c rhs) { p_ = 0;	_set(rhs); }
-	str_shared(str_shared const& rhs) { p_ = 0;	_set(rhs); }
+	str_shared(str_c rhs, str_type type = default_string) { p_ = 0; _set(rhs, type); }
+	str_shared(u32 len, str_c rhs, str_type type = default_string) { p_ = 0; _set(len, rhs, type); }
+	str_shared(str_shared const& rhs) { p_ = 0; _set(rhs); }
+	str_shared(str_shared const& rhs, str_type type) { p_ = 0; _set(rhs, type); }
 	~str_shared() { _dec(); }
 
 	// assignment & accessors
-	str_shared& operator=	(str_c rhs) { _set(rhs);	return (str_shared&)*this; }
-	str_shared& operator=	(str_shared const& rhs) { _set(rhs);	return (str_shared&)*this; }
+	str_shared& operator=	(str_c rhs) { _set(rhs); return (str_shared&)*this; }
+	str_shared& operator=	(str_shared const& rhs) { _set(rhs); return (str_shared&)*this; }
 	str_c				operator*	() const { return p_ ? p_->value : 0; }
-	bool				operator!	() const { return p_ == 0; }
-	char				operator[]	(size_t id) { return p_->value[id]; }
-	str_value*			crc();
+	int					operator!	() const { return p_ == 0; }
+	char				operator[]	(size_t id) const { return p_->value[id]; }
+	u32					crc() const;
 	str_c				c_str() const { return p_ ? p_->value : 0; }
+	str_c				c_str_safe(const char* const default_value) const { return p_ ? p_->value : default_value; }
 
 	// misc func
-	u32					size()						const { if (0 == p_) return 0; else return p_->length; }
+	void				clear() { _dec(); p_ = 0; }
+	static str_shared	crc2str(u32 crc_value, str_type stype);
+	u32					size() const { if (0 == p_) return 0; else return p_->length; }
 	void				swap(str_shared& rhs) { str_value* tmp = p_; p_ = rhs.p_; rhs.p_ = tmp; }
-	bool				equal(const str_shared& rhs) const { return (p_ == rhs.p_); }
+	int					equal(const str_shared& rhs) const { return (p_ == rhs.p_); }
+	int					equal(const char* rhs) const;
 	str_shared& __cdecl	sprintf(const char* format, ...)
 	{
 		string4096 	buf;
@@ -73,6 +83,32 @@ public:
 		return 		(str_shared&)*this;
 	}
 };
+
+using str_type = str_shared::str_type;
+using enum str_shared::str_type;
+
+class UCORE_API u_identifier
+{
+protected:
+	str_shared _text;
+	void _set(const str_shared& rhs);
+	void _set(u32 crc_val, str_shared::str_type type);
+public:
+	u_identifier();
+	u_identifier(const u_identifier& rhs);
+	u_identifier(const str_shared& rhs);
+	u_identifier(u32 crc_val, str_shared::str_type type);
+	u_identifier(const char* rhs, str_shared::str_type type);
+	~u_identifier();
+
+	u_identifier& operator=(const u_identifier& rhs);
+	int operator!=(const u_identifier& rhs) const;
+	const char* c_str() const;
+	int is_initialized() const;
+	int is_valid() const;
+	u32 value() const;
+};
+static_assert(sizeof(u_identifier) == 8, "u_identifier must be 8 bytes");
 
 // res_ptr == res_ptr
 // res_ptr != res_ptr
@@ -104,7 +140,7 @@ public:
 	str_value*			do_dock(str_c value, u32 s_len, str_type s_type);
 	str_value*			dock(str_c value, u32 len, str_type s_type);
 	str_value*			dock(str_c value, str_type s_type);
-	str_value*			dock_crc(u32 s_crc, str_type s_type);
+	str_value*			dock_crc(u32 s_crc, u16 s_type);
 	void				clean();
 	void				dump();
 	void				gc_step();
@@ -115,24 +151,28 @@ public:
 	u64					stats();
 };
 UCORE_API	extern		str_container* g_string_container;
+UCORE_API	str_container* ensure_string_container();
 
-inline void str_shared::_set(str_c rhs, str_type type)
+inline void str_shared::_set(str_c rhs, u16 type)
 {
-	str_value* v = g_string_container->dock(rhs, type);
+	str_value* v = ensure_string_container()->dock(rhs, static_cast<str_type>(type));
 	if (0 != v)
-		v->refs++;
+		_InterlockedIncrement(&v->refs);
 	_dec();
 	p_ = v;
 }
 //////////////////////////////////////////////////////////////////////////
-struct smem_value // sizeof=0x20;variable_size
+struct UCORE_API smem_value // sizeof=0x20;variable_size
 {
 	smem_value * next;
-	volatile int reference;
+	volatile long reference;
 	u32 crc;
 	u32 length;
 	void* padding;
 	char value[];
+
+	void inc() { _InterlockedIncrement(&reference); }
+	void dec() { _InterlockedDecrement(&reference); }
 };
 //////////////////////////////////////////////////////////////////////////
 class UCORE_API smem_container : public threading::mutex
@@ -145,7 +185,7 @@ public:
 	virtual ~smem_container();
 
 	void clean();
-	smem_value* dock(u32 crc, u32 count, u32 elen, char* ptr);
+	smem_value* dock(u32 crc, u32 count, u32 elen, void* ptr, const char* _);
 	void integrity() {}
 };
 

@@ -8,10 +8,22 @@ public:
 	float _max = 0.0f;
 	float _current = 0.0f;
 	float _last_updated = 0.0f;
-	u_string _text;
-	u_string _info;
+	u_string<32> _text;
+	u_string<32> _info;
 	timing::timer _timer;
 	volatile int _canceled = 0;
+
+	progress_item(const char* text, const char* info, float max);
+	progress_item(const char* text, int max);
+	progress_item(const char* text, u32 max);
+	progress_item(const char* text, float max);
+
+	int canceled() const { return _canceled; }
+	void canceled(int v) const { const_cast<volatile int&>(_canceled) = v; }
+	int inc(const char* info = nullptr);
+	int info(const char* info);
+	const u_string<32>& text() const { return _text; }
+	int update(float current, const char* info = nullptr);
 };
 
 class UCORE_API progress_manager
@@ -31,7 +43,7 @@ public:
 	const progress_item* last();
 	void lock();
 	void unlock();
-	u32 not_empty();
+	int not_empty() const;
 };
 
 extern UCORE_API progress_manager* g_progress_manager;

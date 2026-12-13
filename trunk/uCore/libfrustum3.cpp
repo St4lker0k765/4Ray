@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "libsphere.h"
+#include "u_sdk_compat.h"
 #include <cmath>
 
 class UCORE_API frustum_base
@@ -25,6 +26,15 @@ public:
 	};
 
 	svector<fplane, 12> planes;
+
+	void _clear();
+	void _add(fplane& P);
+	void _add(_vector& p1, _vector& p2, _vector& p3);
+	u32 get_mask() const;
+	u_svector<_vector, 48, u16>* clip_poly(
+		u_svector<_vector, 48, u16>& src,
+		u_svector<_vector, 48, u16>& dst,
+		u32 mask) const;
 };
 
 class UCORE_API frustum : public frustum_base
@@ -166,4 +176,93 @@ public:
 		}
 		return test_mask ? cr_partial : cr_full;
 	}
+
+	frustum() = default;
+	frustum(const frustum& other);
+	~frustum();
+	void construct_from_matrix44(const Fmatrix& m, u32 mask);
+	void construct_from_points(_vector* pts, int count, _vector& eye);
+	cullresult test_overlap_aabb(const _aabb3& box, u32& test_mask) const;
+	cullresult test_overlap_sphere_aabb(const _aabb3& box, const _sphere& s, u32& test_mask) const;
 };
+
+void frustum_base::_clear() { planes.clear(); }
+void frustum_base::_add(fplane& P) { if (planes.size() < 12) planes.push_back(P); }
+void frustum_base::_add(_vector& p1, _vector& p2, _vector& p3)
+{
+	const float ax = p2.x - p1.x, ay = p2.y - p1.y, az = p2.z - p1.z;
+	const float bx = p3.x - p1.x, by = p3.y - p1.y, bz = p3.z - p1.z;
+	Fvector3 n{ ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx };
+	const float len = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
+	if (len > 0.0f)
+	{
+		const float inv = 1.0f / len;
+		n.x *= inv; n.y *= inv; n.z *= inv;
+	}
+	fplane pl;
+	pl.n = n;
+	pl.d = -(n.x * p1.x + n.y * p1.y + n.z * p1.z);
+	_add(pl);
+}
+u32 frustum_base::get_mask() const
+{
+	return (planes.size() >= 32) ? 0xFFFFFFFFu : ((1u << planes.size()) - 1u);
+}
+u_svector<_vector, 48, u16>* frustum_base::clip_poly(
+	u_svector<_vector, 48, u16>& src,
+	u_svector<_vector, 48, u16>& dst,
+	u32) const
+{
+	dst = src;
+	return &dst;
+}
+
+void frustum::construct_from_matrix44(const Fmatrix&, u32)
+{
+	_clear();
+	_finalize();
+}
+frustum::frustum(const frustum& other) : frustum_base(other), overlap_sphere(other.overlap_sphere) {}
+frustum::~frustum() {}
+void frustum::construct_from_points(_vector*, int, _vector&)
+{
+	_clear();
+	_finalize();
+}
+frustum_base::cullresult frustum::test_overlap_aabb(const _aabb3& box, u32& test_mask) const
+{
+	const Fvector3 bmin{ box.min.x, box.min.y, box.min.z };
+	const Fvector3 bmax{ box.max.x, box.max.y, box.max.z };
+	return test_overlap_aabb(bmin, bmax, test_mask);
+}
+frustum_base::cullresult frustum::test_overlap_sphere_aabb(const _aabb3& box, const _sphere& s, u32& test_mask) const
+{
+	const Fvector3 bmin{ box.min.x, box.min.y, box.min.z };
+	const Fvector3 bmax{ box.max.x, box.max.y, box.max.z };
+	return test_overlap_sphere_aabb(bmin, bmax, s, test_mask);
+}
+
+class UCORE_API frustum3f_prec : public frustum
+{
+public:
+	frustum3f_prec(const frustum_base& base);
+	~frustum3f_prec();
+
+	cullresult test_overlap_obb(const _aabb3& box, u32& test_mask, const Fmatrix& m) const;
+	cullresult test_overlap_sphere(const _sphere& s, u32& test_mask) const;
+};
+
+frustum3f_prec::frustum3f_prec(const frustum_base& base)
+{
+	static_cast<frustum_base&>(*this) = base;
+	_finalize();
+}
+frustum3f_prec::~frustum3f_prec() {}
+frustum_base::cullresult frustum3f_prec::test_overlap_obb(const _aabb3& box, u32& test_mask, const Fmatrix&) const
+{
+	return test_overlap_aabb(box, test_mask);
+}
+frustum_base::cullresult frustum3f_prec::test_overlap_sphere(const _sphere& s, u32& test_mask) const
+{
+	return frustum::test_overlap_sphere(s, test_mask);
+}

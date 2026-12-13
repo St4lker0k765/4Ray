@@ -4,7 +4,7 @@
 class archive;
 class archive_stable;
 struct u_quadra;
-struct u_identifier;
+class u_identifier;
 namespace choose { struct pattern; struct item; struct fill_data; }
 typedef archive_array_base<archive> ArchiveArrBase;
 typedef archive_array_impl<archive> ArchiveArrImpl;
@@ -15,17 +15,32 @@ typedef intrusive_ptr<archive_array_impl<archive>> ArchiveArrImplPtr;
 
 class u_archive;
 
-typedef intrusive_ptr<archive> ARCHIVE_PTR;
+typedef gtl::intrusive_ptr<archive, intrusive_base_pool, gtl::intrusive_default_functionality, gtl::thread_unsafe_inc_dec<intrusive_base_pool>> ARCHIVE_PTR;
 
-class archive : public intrusive_base
+struct UCORE_API archive_manager
 {
+	static archive_manager* instance;
+protected:
+	virtual ~archive_manager();
+};
+
+UCORE_API void* create_archive_array_stream(u32 size);
+UCORE_API void destroy_archive_array_stream(void* ptr, u32 size);
+
+class UCORE_API archive : public intrusive_base_pool
+{
+protected:
+	archive();
+	virtual ~archive();
 public:
-	virtual void destroy_me() = 0;
+	virtual void destroy_me();
 	virtual void dtr_archive() = 0;
+	virtual const char* archive_id() const { return nullptr; }
+	virtual u_archive* dcast_u_archive() { return nullptr; }
 	virtual bool reading() = 0;
 	virtual bool writing() = 0;
 	virtual bool is_empty() = 0;
-	virtual bool is_text() = 0;
+	virtual int is_text() const { return 0; }
 	virtual bool enum_sections(bool sections_only, bool lowercase) = 0;
 	virtual void delete_section(const char* key) = 0;
 	virtual void skip_section(u64 fl, const char* key) = 0;
@@ -58,7 +73,7 @@ public:
 	virtual Ivector4 r_vec4i(u64 fl, const char* key) = 0;
 	virtual Svector4 r_vec4s16(u64 fl, const char* key) = 0;
 	virtual str_shared r_str(u64 fl, const char* key, str_type type) = 0;
-	virtual void r_str(u64 fl, const char* key, u_string* result) = 0;
+	virtual void r_str(u64 fl, const char* key, u_string<32>* result) = 0;
 	virtual float r_fp32(u64 fl, const char* key) = 0;
 	virtual float r_fp32_q16(u64 fl, const char* key, float min, float max) = 0;
 	virtual float r_fp32_q8(u64 fl, const char* key, float min, float max) = 0;
@@ -81,8 +96,8 @@ public:
 	virtual void r_button(u64 fl, const char* key) = 0;
 	virtual void r_guid(u64 fl, const char* key, guid* value) = 0;
 	virtual ARCHIVE_PTR r_section_s(u64 fl, const char* key) = 0;
-	virtual intrusive_ptr<archive_array_base<archive>>* r_array_s(u64 fl, const char* key, const char* value_key_format, bool sort_needed) = 0;
-	virtual intrusive_ptr<archive_array_base<archive>>* r_array_i_s(u64 fl, const char* value_key_format, bool sort_needed) = 0;
+	virtual intrusive_ptr<archive_array_base<archive>> r_array_s(u64 fl, const char* key, const char* value_key_format, bool sort_needed) = 0;
+	virtual intrusive_ptr<archive_array_base<archive>> r_array_i_s(u64 fl, const char* value_key_format, bool sort_needed) = 0;
 	virtual void r_u8_array(u64 fl, const char* key, u8* arr, u32* arr_size) = 0;
 	virtual void r_u8_array(u64 fl, const char* key, u_vector<u8>* arr) = 0;
 	virtual void r_u16_array(u64 fl, const char* key, u_vector<u16>* arr) = 0;
@@ -93,7 +108,7 @@ public:
 	virtual u_identifier* r_identifier(u64 fl, const char* key, str_type type) = 0;
 	virtual str_shared r_choose(u64 fl, const char* key, archive_def::array_item_type type) = 0;
 	virtual u32 r_choose_array(u64 fl, const char* key, u_vector<str_shared>* res, archive_def::array_item_type type) = 0;
-	virtual u32 r_choose_array(u64 fl, const char* key, u_string* res, archive_def::array_item_type type) = 0;
+	virtual u32 r_choose_array(u64 fl, const char* key, u_string<32>* res, archive_def::array_item_type type) = 0;
 
 	virtual void reset_for_writing(archive_stable*) = 0;
 
@@ -136,10 +151,10 @@ public:
 	virtual void w_vec4i(u64 fl, const char* key, const char* caption, Ivector4 value, Ivector4 min, Ivector4 max, int inc) = 0;
 	virtual void w_vec4s16(u64 fl, const char* key, const char* caption, const Svector4 value, Svector4 min, Svector4 max, s16 inc) = 0;
 	virtual void w_str(u64 fl, const char* key, const char* caption, const str_shared value, const u_token* tokens, int sel_count) = 0;
-	virtual void w_str(u64 fl, const char* key, const char* caption, const u_string value, const u_token* tokens, int sel_count) = 0;
+	virtual void w_str(u64 fl, const char* key, const char* caption, const u_string<32> value, const u_token* tokens, int sel_count) = 0;
 	virtual void w_str(u64 fl, const char* key, const char* caption, const char* value, const u_token* tokens, int sel_count) = 0;
 	virtual void w_str(u64 fl, const char* key, const char* caption, const str_shared value, const char* list, int sel_count) = 0;
-	virtual void w_str(u64 fl, const char* key, const char* caption, const u_string value, const char* list, int sel_count) = 0;
+	virtual void w_str(u64 fl, const char* key, const char* caption, const u_string<32> value, const char* list, int sel_count) = 0;
 	virtual void w_str(u64 fl, const char* key, const char* caption, const char* value, const char* list, int sel_count) = 0;
 	virtual void w_fp32(u64 fl, const char* key, const char* caption, float value, float min, float max, float inc, int decim) = 0;
 	virtual void w_fp32_q16(u64 fl, const char* key, const char* caption, float value, float min, float max, float inc, int decim) = 0;
@@ -176,12 +191,10 @@ public:
 	virtual void w_identifier(u64 fl, const char* key, const char* caption, const u_identifier* id) = 0;
 	virtual void w_choose(u64 fl, const char* key, const char* caption, const str_shared*, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void> *, const intrusive_ptr<choose::fill_data> *) = 0;
 	virtual void w_choose_array(u64 fl, const char* key, const char* caption, const u_vector<str_shared>, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>*, const intrusive_ptr<choose::fill_data>*) = 0;
-	virtual void w_choose_array(u64 fl, const char* key, const char* caption, const u_string, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item> &, void> *, const intrusive_ptr<choose::fill_data> *) = 0;
+	virtual void w_choose_array(u64 fl, const char* key, const char* caption, const u_string<32>, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item> &, void> *, const intrusive_ptr<choose::fill_data> *) = 0;
 	
 	virtual const ARCHIVE_PTR default_archive_s() = 0;
 	virtual void default_archive_s(const ARCHIVE_PTR arch) = 0;
-	virtual const char* archive_id() = 0;
-	virtual u_archive* dcast_u_archive() = 0;
 };
 
 namespace archive_def_helpers

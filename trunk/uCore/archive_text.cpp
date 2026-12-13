@@ -508,7 +508,7 @@ void archive_text_impl::destroy_me()
 	u_delete(self);
 }
 
-ARCHIVE_PTR create_archive_text(const char* file_name)
+UCORE_API ARCHIVE_PTR create_archive_text(const char* file_name)
 {
 	archive_text_impl* obj = u_new<archive_text_impl>();
 	obj->construct(file_name);

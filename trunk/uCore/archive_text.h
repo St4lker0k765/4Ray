@@ -10,8 +10,13 @@
 #include "vfs_streams.h"
 #include "u_compressor.h"
 
-bool str2guid(const char* s, guid& g);
-int base64_decode(const char* buf, u32 len, char* out, u32& out_len);
+UCORE_API guid generate_guid();
+UCORE_API void guid2str(const guid& g, u_string<32>& result);
+UCORE_API void guid2str(const guid& g, char* str, u32 str_size);
+UCORE_API bool str2guid(const char* s, guid& g);
+UCORE_API u32 base64_ascii_len(u32 len);
+UCORE_API const char* base64_encode(const char* buf, u32 len, char* out, u32 out_len);
+UCORE_API int base64_decode(const char* buf, u32 len, char* out, u32& out_len);
 
 namespace archive_text_internal
 {
@@ -100,7 +105,7 @@ template <typename T>
 class archive_array_impl_text : public archive_array_impl<T>
 {
 	typedef archive_array_impl<T> inherited;
-	typedef intrusive_ptr<T> ClassPtr;
+	typedef gtl::intrusive_ptr<T, intrusive_base_pool, gtl::intrusive_default_functionality, gtl::thread_unsafe_inc_dec<intrusive_base_pool>> ClassPtr;
 
 public:
 	void construct(const ClassPtr& array_archive, u64 attr_flag, u32 size, bool store_count, bool sort_needed)
@@ -132,7 +137,7 @@ protected:
 	NumT r_num(const archive_text_internal::entry& e, const char* format) const;
 
 	void r_str_entry(const archive_text_internal::entry& e, const char* key, str_shared& result, str_type t) const;
-	void r_str_entry(const archive_text_internal::entry& e, const char* key, u_string& result) const;
+	void r_str_entry(const archive_text_internal::entry& e, const char* key, u_string<32>& result) const;
 
 	template <typename VecT>
 	void r_array_old(u32 idx, VecT& arr) const;
@@ -154,7 +159,7 @@ public:
 	ARCHIVE_PTR do_w_section_s(archive*, u64, const char*, const char*) { return nullptr; }
 
 	bool is_empty() override { return !_data || !_data->data || _data->entries.empty(); }
-	bool is_text() override { return true; }
+	int is_text() const override { return 1; }
 	bool enum_sections(bool, bool) override { return false; }
 	void delete_section(const char*) override {}
 	void skip_section(u64, const char*) override {}
@@ -191,7 +196,7 @@ public:
 	Svector4 r_vec4s16(u64 fl, const char* key) override;
 
 	str_shared r_str(u64 fl, const char* key, str_type type) override;
-	void r_str(u64 fl, const char* key, u_string* result) override;
+	void r_str(u64 fl, const char* key, u_string<32>* result) override;
 	float r_fp32(u64 fl, const char* key) override;
 	float r_fp32_q16(u64 fl, const char* key, float, float) override { return r_fp32(fl, key); }
 	float r_fp32_q8(u64 fl, const char* key, float, float) override { return r_fp32(fl, key); }
@@ -215,8 +220,8 @@ public:
 	void r_button(u64, const char*) override {}
 	void r_guid(u64 fl, const char* key, guid* value) override;
 	ARCHIVE_PTR r_section_s(u64 fl, const char* key) override { return do_r_section_s(this, fl, key); }
-	intrusive_ptr<archive_array_base<archive>>* r_array_s(u64 fl, const char* key, const char* value_key_format, bool sort_needed) override;
-	intrusive_ptr<archive_array_base<archive>>* r_array_i_s(u64 fl, const char* value_key_format, bool sort_needed) override;
+	intrusive_ptr<archive_array_base<archive>> r_array_s(u64 fl, const char* key, const char* value_key_format, bool sort_needed) override;
+	intrusive_ptr<archive_array_base<archive>> r_array_i_s(u64 fl, const char* value_key_format, bool sort_needed) override;
 
 	void r_u8_array(u64 fl, const char* key, u8* arr, u32* arr_size) override;
 	void r_u8_array(u64 fl, const char* key, u_vector<u8>* arr) override;
@@ -229,7 +234,7 @@ public:
 	u_identifier* r_identifier(u64 fl, const char* key, str_type) override { (void)r_u32(fl, key); return nullptr; }
 	str_shared r_choose(u64 fl, const char* key, archive_def::array_item_type) override { return r_str(fl, key, default_string); }
 	u32 r_choose_array(u64 fl, const char* key, u_vector<str_shared>* res, archive_def::array_item_type) override;
-	u32 r_choose_array(u64 fl, const char* key, u_string* res, archive_def::array_item_type) override;
+	u32 r_choose_array(u64 fl, const char* key, u_string<32>* res, archive_def::array_item_type) override;
 
 	// Write interface (read-only archive: no-op / returns nullptr)
 	void w_version(u16) override {}
@@ -255,10 +260,10 @@ public:
 	void w_vec4i(u64, const char*, const char*, Ivector4, Ivector4, Ivector4, int) override {}
 	void w_vec4s16(u64, const char*, const char*, const Svector4, Svector4, Svector4, s16) override {}
 	void w_str(u64, const char*, const char*, const str_shared, const u_token*, int) override {}
-	void w_str(u64, const char*, const char*, const u_string, const u_token*, int) override {}
+	void w_str(u64, const char*, const char*, const u_string<32>, const u_token*, int) override {}
 	void w_str(u64, const char*, const char*, const char*, const u_token*, int) override {}
 	void w_str(u64, const char*, const char*, const str_shared, const char*, int) override {}
-	void w_str(u64, const char*, const char*, const u_string, const char*, int) override {}
+	void w_str(u64, const char*, const char*, const u_string<32>, const char*, int) override {}
 	void w_str(u64, const char*, const char*, const char*, const char*, int) override {}
 	void w_fp32(u64, const char*, const char*, float, float, float, float, int) override {}
 	void w_fp32_q16(u64, const char*, const char*, float, float, float, float, int) override {}
@@ -295,7 +300,7 @@ public:
 	void w_identifier(u64, const char*, const char*, const u_identifier*) override {}
 	void w_choose(u64, const char*, const char*, const str_shared*, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>*, const intrusive_ptr<choose::fill_data>*) override {}
 	void w_choose_array(u64, const char*, const char*, const u_vector<str_shared>, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>*, const intrusive_ptr<choose::fill_data>*) override {}
-	void w_choose_array(u64, const char*, const char*, const u_string, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>*, const intrusive_ptr<choose::fill_data>*) override {}
+	void w_choose_array(u64, const char*, const char*, const u_string<32>, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>*, const intrusive_ptr<choose::fill_data>*) override {}
 };
 
 // Concrete pooled text archive implementation.
@@ -304,10 +309,10 @@ class archive_text_impl : public archive_text<archive_text_impl, archive>
 public:
 	void destroy_me() override;
 	void dtr_archive() override { destroy_me(); }
-	const char* archive_id() override { return "text"; }
+	const char* archive_id() const override { return "text"; }
 };
 
-ARCHIVE_PTR create_archive_text(const char* file_name);
+UCORE_API ARCHIVE_PTR create_archive_text(const char* file_name);
 ARCHIVE_PTR create_archive_text(u32 subsection_idx, archive_text_internal::text_data* data);
 
 #include "archive_text_inline.h"

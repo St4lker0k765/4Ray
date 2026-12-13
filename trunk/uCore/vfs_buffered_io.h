@@ -35,7 +35,7 @@ namespace vfs
 		void IO();
 
 	public:
-		sb_file(const str_shared& fname, u32 bufsize, u8* buf, int not_packaged);
+		sb_file(const str_shared& fname, u32 bufsize, void* buf, int not_packaged);
 		sb_file(const sb_file&) = default;
 		~sb_file();
 
@@ -50,6 +50,19 @@ namespace vfs
 			seek(offset + size);
 		}
 
-		void read(void* dest, u32 size);
+		void read(void* const dest, u32 size);
+	};
+
+	class UCORE_API db_file : public base_buffered_file
+	{
+	protected:
+		sb_file* _impl = nullptr;
+	public:
+		db_file(const str_shared& fname, u32 bufsize, int not_packaged);
+		~db_file();
+
+		void advance(u32 size);
+		void read(void* const dest, u32 size);
+		void seek(u32 offset_from_the_beginning);
 	};
 }

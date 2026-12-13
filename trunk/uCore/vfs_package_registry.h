@@ -3,7 +3,7 @@
 namespace vfs
 {
 	// Registry of mounted VFS package archives (.vfx) across up to 8 priority layers.
-	class package_registry
+	class UCORE_API package_registry
 	{
 	public:
 		struct file

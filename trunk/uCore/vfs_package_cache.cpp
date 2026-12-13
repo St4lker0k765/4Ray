@@ -21,7 +21,7 @@ namespace vfs
 			u32 size_dest = 0;
 			u32 size_compr = 0;
 			epackage_format format = epackage_format_uncompressed;
-			fastdelegate::FastDelegate1<const char*, vfs::ireader*> on_reading;
+			fastdelegate::FastDelegate1<const char*, gtl::intrusive_ptr<vfs::ireader>> on_reading;
 
 			void init(const str_shared& nm, epackage_format fmt)
 			{
@@ -53,6 +53,7 @@ namespace vfs
 
 	public:
 		package_cache() = default;
+		package_cache(u32, const char*, u32);
 		~package_cache();
 
 		void add(
@@ -60,7 +61,7 @@ namespace vfs
 			const str_shared& dst_nm,
 			epackage_format fmt,
 			bool no_compress,
-			fastdelegate::FastDelegate1<const char*, vfs::ireader*>& on_reading);
+			fastdelegate::FastDelegate1<const char*, gtl::intrusive_ptr<vfs::ireader>> on_reading);
 		item* find(const str_shared& nm, epackage_format fmt);
 		void cancel();
 	};
@@ -98,7 +99,7 @@ void vfs::package_cache::worker::compress(item* i)
 	{
 		R_ASSERT(SetFilePointerEx(file_hdl, {}, &i->file_ptr, FILE_CURRENT));
 
-		vfs::ireader* reader = nullptr;
+		gtl::intrusive_ptr<vfs::ireader> reader;
 		if (i->on_reading)
 			reader = i->on_reading(i->name_orig.c_str());
 
@@ -151,6 +152,10 @@ void vfs::package_cache::worker::compress(item* i)
 	i->size_compr = size_compr;
 }
 
+vfs::package_cache::package_cache(u32, const char*, u32)
+{
+}
+
 vfs::package_cache::~package_cache()
 {
 	R_ASSERT(_task_count == _task_processed);
@@ -170,7 +175,7 @@ void vfs::package_cache::add(
 	const str_shared& dst_nm,
 	epackage_format fmt,
 	bool no_compress,
-	fastdelegate::FastDelegate1<const char*, vfs::ireader*>& on_reading)
+	fastdelegate::FastDelegate1<const char*, gtl::intrusive_ptr<vfs::ireader>> on_reading)
 {
 	_finddata64i32_t fd{};
 	const intptr_t h = _findfirst64i32(nm.c_str(), &fd);

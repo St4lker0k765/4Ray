@@ -26,13 +26,14 @@ u64 compression::crc32_init()
 	return last_entry;
 }
 
-u64 compression::crc32(u8* P, u32 len, u32 init)
+u32 compression::crc32(const void* P, u32 len, u32 init)
 {
 	if (!crc32_initialized)
 		compression::crc32_init();
 
+	const u8* bytes = static_cast<const u8*>(P);
 	for (; len; --len)
-		init = (init >> 8) ^ crc32_table[*P++ ^ static_cast<u8>(init)];
+		init = (init >> 8) ^ crc32_table[*bytes++ ^ static_cast<u8>(init)];
 
 	return ~init;
 }
@@ -89,7 +90,7 @@ void pvInitializeStatics(void)
 	statics_initalized = true;
 }
 
-u16 compression::compress::normal(const Fvector3 vec)
+u16 compression::compress::normal(const Fvector3& vec)
 {
 	if (!statics_initalized)
 		pvInitializeStatics();
@@ -117,7 +118,7 @@ u16 compression::compress::normal(const Fvector3 vec)
 	return mVec;
 }
 
-Fvector3 compression::decompress::normal(Fvector3, u16 N)
+Fvector3 compression::decompress::normal(u16 N)
 {
 	if (!statics_initalized)
 		pvInitializeStatics();
@@ -142,4 +143,99 @@ Fvector3 compression::decompress::normal(Fvector3, u16 N)
 	if (N & pvYSIGN_MASK) set_negative(vec.y);
 	if (N & pvZSIGN_MASK) set_negative(vec.z);
 	return vec;
+}
+
+u16 compression::compress::float2half(float value)
+{
+	u32 bits = 0;
+	std::memcpy(&bits, &value, sizeof(bits));
+	const u32 abs_bits = bits & 0x7FFFFFFFu;
+	const u32 sign = (bits >> 16) & 0x8000u;
+	if (abs_bits > 0x47FFEFFFu)
+		return static_cast<u16>(sign | 0x7FFFu);
+	u32 mant;
+	if (abs_bits >= 0x38800000u)
+		mant = abs_bits - 939524096u;
+	else
+		mant = ((bits & 0x7FFFFFu) | 0x800000u) >> (113u - (abs_bits >> 23));
+	return static_cast<u16>(sign | (((mant + ((mant >> 13) & 1u) + 4095u) >> 13) & 0x7FFFu));
+}
+
+float compression::decompress::half2float(u16 value)
+{
+	int mant = value & 0x3FF;
+	int exp;
+	if ((value & 0x7C00) != 0)
+	{
+		exp = (value >> 10) & 0x1F;
+	}
+	else if (mant != 0)
+	{
+		exp = 1;
+		do
+		{
+			mant <<= 1;
+			--exp;
+		} while ((mant & 0x400) == 0);
+		mant &= 0x3FF;
+	}
+	else
+	{
+		exp = -112;
+	}
+	const u32 bits = (static_cast<u32>(mant) << 13) | (static_cast<u32>(exp + 112) << 23) | ((static_cast<u32>(value) << 16) & 0x80000000u);
+	float out = 0.0f;
+	std::memcpy(&out, &bits, sizeof(out));
+	return out;
+}
+
+int compression::compress::lz4_max_dst_packet_size(int src_size)
+{
+	return src_size + (src_size / 255) + 16 + 8;
+}
+
+int compression::compress::lz4(const void* /*src*/, void* /*dst*/, int /*src_size*/, int /*hc*/)
+{
+	R_ASSERT2(false, "compression::compress::lz4 not implemented");
+	return 0;
+}
+
+int compression::decompress::lz4(const void* /*src*/, void* /*dst*/, int /*dst_size*/)
+{
+	R_ASSERT2(false, "compression::decompress::lz4 not implemented");
+	return 0;
+}
+
+int compression::decompress::lz4_stream(const void* /*src*/, void* /*dst*/, int /*src_size*/, int /*dst_size*/)
+{
+	R_ASSERT2(false, "compression::decompress::lz4_stream not implemented");
+	return 0;
+}
+
+compression::compress::lz4_stream_compressor::lz4_stream_compressor(int hc) : _data(nullptr), _hc(hc) {}
+compression::compress::lz4_stream_compressor::~lz4_stream_compressor() { if (_data) memory().main_realloc(_data, 0, 0, "lz4_stream", false); _data = nullptr; }
+void compression::compress::lz4_stream_compressor::create(const void* /*src*/) {}
+int compression::compress::lz4_stream_compressor::compress(const void* /*src*/, void* /*dst*/, int /*src_size*/) { return 0; }
+const char* compression::compress::lz4_stream_compressor::slide() { return nullptr; }
+
+u32 compression::compress::qlz_maxsize(u32 src_size) { return src_size + 400; }
+
+compression::compress::qlz_context::qlz_context() { _scratch = static_cast<char*>(memory().main_realloc(nullptr, 65536, 0, "qlz_compress", false)); }
+compression::compress::qlz_context::~qlz_context() { if (_scratch) memory().main_realloc(_scratch, 0, 0, "qlz_compress", false); _scratch = nullptr; }
+void compression::compress::qlz_context::begin() { if (_scratch) std::memset(_scratch, 0, 65536); }
+
+compression::decompress::qlz_context::qlz_context() { _scratch = static_cast<char*>(memory().main_realloc(nullptr, 65536, 0, "qlz_decompress", false)); }
+compression::decompress::qlz_context::~qlz_context() { if (_scratch) memory().main_realloc(_scratch, 0, 0, "qlz_decompress", false); _scratch = nullptr; }
+void compression::decompress::qlz_context::begin() { if (_scratch) std::memset(_scratch, 0, 65536); }
+
+u32 compression::compress::qlz(qlz_context& /*ctx*/, void* /*dst*/, u32 /*dst_size*/, const void* /*src*/, u32 /*src_size*/)
+{
+	R_ASSERT2(false, "compression::compress::qlz not implemented");
+	return 0;
+}
+
+u32 compression::decompress::qlz(qlz_context& /*ctx*/, void* /*dst*/, const void* /*src*/, u32 /*src_size*/)
+{
+	R_ASSERT2(false, "compression::decompress::qlz not implemented");
+	return 0;
 }

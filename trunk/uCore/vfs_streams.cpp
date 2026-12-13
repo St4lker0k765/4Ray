@@ -17,6 +17,14 @@ vfs::reader_base::reader_base(const u8* data, u32 size, u32 iterpos)
 	__iterpos = iterpos;
 }
 
+void vfs::reader_base::init(const vfs::reader_base& from)
+{
+	__data = from.__data;
+	__pos = from.__pos;
+	__size = from.__size;
+	__iterpos = from.__iterpos;
+}
+
 void vfs::reader_base::init(const vfs::reader_base* from)
 {
 	R_ASSERT(from);
@@ -60,10 +68,10 @@ u64 vfs::reader_base::advance_term_string()
 	return sz;
 }
 
-u64 vfs::reader_base::chunk_find(u32 ID)
+u32 vfs::reader_base::chunk_find(u32 ID)
 {
 	rewind();
-	while (elapsed() >= sizeof(u32) * 2)
+	while (elapsed() >= static_cast<int>(sizeof(u32) * 2))
 	{
 		const u32 dwType = r_u32();
 		const u32 dwSize = r_u32();
@@ -76,29 +84,74 @@ u64 vfs::reader_base::chunk_find(u32 ID)
 	return 0;
 }
 
-const u8* vfs::reader_base::current_pointer()
+gtl::intrusive_ptr<vfs::ireader> vfs::reader_base::chunk_open(u32 ID)
+{
+	return static_cast<ireader*>(this)->chunk_open(nullptr, ID);
+}
+
+gtl::intrusive_ptr<vfs::ireader> vfs::reader_base::chunk_open_at_current_position(u32 ID)
+{
+	return static_cast<ireader*>(this)->chunk_open_at_current_position(nullptr, ID);
+}
+
+u32 vfs::reader_base::chunk_open_at_current_position(u32 ID, reader_base& result)
+{
+	return static_cast<ireader*>(this)->chunk_open_at_current_position(ID, static_cast<ireader*>(&result));
+}
+
+gtl::intrusive_ptr<vfs::ireader> vfs::reader_base::chunk_open_iterator(u32& ID, gtl::intrusive_ptr<ireader> prev)
+{
+	return static_cast<ireader*>(this)->chunk_open_iterator(nullptr, &ID, prev.get());
+}
+
+int vfs::reader_base::chunk_read(u32 ID, void* dest, u32 dest_size)
+{
+	return static_cast<ireader*>(this)->chunk_read(ID, dest, dest_size) ? 1 : 0;
+}
+
+u32 vfs::reader_base::chunk_skip_at_current_position(u32 ID)
+{
+	return static_cast<u32>(static_cast<ireader*>(this)->chunk_skip_at_current_position(ID));
+}
+
+int vfs::reader_base::chunk_test(u32 ID)
+{
+	return static_cast<int>(static_cast<ireader*>(this)->chunk_test(ID));
+}
+
+int vfs::reader_base::chunk_try_open_at_current_position(u32 ID, u32& size)
+{
+	return static_cast<ireader*>(this)->chunk_try_open_at_current_position(ID, &size) ? 1 : 0;
+}
+
+int vfs::reader_base::chunk_try_open_at_current_position(u32 ID, reader_base& result)
+{
+	return static_cast<ireader*>(this)->chunk_try_open_at_current_position(ID, static_cast<ireader*>(&result)) ? 1 : 0;
+}
+
+const void* vfs::reader_base::current_pointer() const
 {
 	return __data ? (__data + __pos) : nullptr;
 }
 
-const u8* vfs::reader_base::data()
+const void* vfs::reader_base::data() const
 {
 	return __data;
 }
 
-u32 vfs::reader_base::elapsed()
+int vfs::reader_base::elapsed() const
 {
-	return (__pos <= __size) ? (__size - __pos) : 0;
+	return (__pos <= __size) ? static_cast<int>(__size - __pos) : 0;
 }
 
-bool vfs::reader_base::eof()
+int vfs::reader_base::eof() const
 {
 	return __pos >= __size;
 }
 
-u32 vfs::reader_base::length()
+int vfs::reader_base::length() const
 {
-	return __size;
+	return static_cast<int>(__size);
 }
 
 void vfs::reader_base::r(void* p, int c)
@@ -127,8 +180,7 @@ void vfs::reader_base::r_dir(Fvector3* A)
 {
 	R_ASSERT(A);
 	const u16 packed = r_u16();
-	Fvector3 tmp{};
-	*A = compression::decompress::normal(tmp, packed);
+	*A = compression::decompress::normal(packed);
 }
 
 float vfs::reader_base::r_fp32()
@@ -203,7 +255,7 @@ void vfs::reader_base::r_string(char* dest, u32 tgt_sz)
 	dest[sz] = 0;
 }
 
-void vfs::reader_base::r_string(u_string& dest)
+void vfs::reader_base::r_string(u_string<32>& dest)
 {
 	const char* src = reinterpret_cast<const char*>(__data + __pos);
 	const u32 sz = static_cast<u32>(advance_term_string());
@@ -245,7 +297,7 @@ void vfs::reader_base::r_stringz(str_shared& dest, str_type type)
 	__pos += len + 1;
 }
 
-void vfs::reader_base::r_stringz(u_string& dest)
+void vfs::reader_base::r_stringz(u_string<32>& dest)
 {
 	R_ASSERT(__data || eof());
 	const char* src = reinterpret_cast<const char*>(__data + __pos);
@@ -328,10 +380,10 @@ void vfs::reader_base::rewind()
 	seek(0);
 }
 
-void vfs::reader_base::seek(u32 ptr)
+void vfs::reader_base::seek(int ptr)
 {
-	R_ASSERT(ptr <= __size);
-	__pos = ptr;
+	R_ASSERT(ptr >= 0 && static_cast<u32>(ptr) <= __size);
+	__pos = static_cast<u32>(ptr);
 }
 
 void vfs::reader_base::skip_stringz()
@@ -342,9 +394,9 @@ void vfs::reader_base::skip_stringz()
 		++__pos;
 }
 
-u32 vfs::reader_base::tell()
+int vfs::reader_base::tell() const
 {
-	return __pos;
+	return static_cast<int>(__pos);
 }
 
 vfs::ireader::ireader()
@@ -355,12 +407,18 @@ vfs::ireader::ireader()
 	__iterpos = 0;
 }
 
-vfs::ireader::ireader(const u8* data, u32 size, u32 iterpos)
+vfs::ireader::ireader(const void* data, int size, int iterpos)
 {
-	__data = data;
+	__data = static_cast<const u8*>(data);
 	__pos = 0;
-	__size = size;
-	__iterpos = iterpos;
+	__size = static_cast<u32>(size);
+	__iterpos = static_cast<u32>(iterpos);
+}
+
+vfs::ireader::ireader(const ireader& other)
+	: gtl::intrusive_base()
+	, reader_base(other)
+{
 }
 
 vfs::ireader::ireader(const vfs::ireader* other)
@@ -370,6 +428,70 @@ vfs::ireader::ireader(const vfs::ireader* other)
 	__pos = other->__pos;
 	__size = other->__size;
 	__iterpos = other->__iterpos;
+}
+
+vfs::ireader::~ireader() = default;
+
+vfs::autofree_reader::autofree_reader(void* data, int size, int iterpos)
+	: ireader(data, size, iterpos)
+{
+}
+
+vfs::autofree_reader::~autofree_reader()
+{
+	if (__data)
+	{
+		memory().main_realloc(const_cast<u8*>(__data), 0, 0, "autofree_reader", false);
+		__data = nullptr;
+	}
+}
+
+void vfs::autofree_reader::release(const u8*& data, int& size)
+{
+	data = __data;
+	size = static_cast<int>(__size);
+	__data = nullptr;
+	__size = 0;
+	__pos = 0;
+	__iterpos = 0;
+}
+
+vfs::istorage::istorage()
+{
+	__data = &_data;
+}
+
+vfs::istorage::istorage(u32 size, bool exact)
+{
+	__data = &_data;
+	if (size)
+		reserve_cold(static_cast<int>(size), exact ? 1 : 0, 0);
+}
+
+vfs::istorage::istorage(u8* buf, u32 size)
+{
+	_data = buf;
+	__data = &_data;
+	__pointer = buf;
+	__mem_size = static_cast<int>(size);
+	__file_size = static_cast<int>(size);
+}
+
+vfs::istorage::~istorage()
+{
+	freemem();
+}
+
+int vfs::istorage::write(const char* fn, int /*flag*/)
+{
+	if (!fn || !*fn || !__data || !*_data)
+		return 0;
+	vfs::iwriter* w = vfs::wopen_os(nullptr, fn);
+	if (!w)
+		return 0;
+	w->w(*__data, static_cast<u64>(size()));
+	delete w;
+	return 1;
 }
 
 vfs::ireader* vfs::ireader::chunk_open(vfs::ireader* result, u32 ID)

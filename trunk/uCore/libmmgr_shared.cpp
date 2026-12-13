@@ -4,6 +4,18 @@
 UCORE_API	str_container* g_string_container = nullptr;
 UCORE_API smem_container* g_shared_memory_container = nullptr;
 
+UCORE_API str_container* ensure_string_container()
+{
+	if (!g_string_container)
+		g_string_container = new (malloc(sizeof(str_container))) str_container();
+	return g_string_container;
+}
+
+namespace
+{
+	str_value* s_str_buckets[4096]{};
+}
+
 str_container::str_container() : threading::mutex("memory::shared::string")
 {
 	buckets.clear();
@@ -52,32 +64,22 @@ str_value* str_container::do_dock(str_c value, u32 s_len, str_type s_type)
 	str_value* sv = (str_value*) header;
 	sv->crc = compression::crc32((u8*)value, s_len, 0xFFFFFFFF);
 	sv->length = s_len + 1;
-	sv->next = buckets.front();
 	sv->str_type = s_type;
 	sv->refs = 0;
 
     gc_step();
 
-	for (int i = 0; i < buckets.size(); i++)
+	const u32 b = sv->crc & 4095u;
+	for (str_value* temp = s_str_buckets[b]; temp; temp = temp->next)
 	{
-		str_value* temp = buckets[i];
-		if (!temp)
-			continue;
-
-		if (sv->crc != temp->crc)
-			continue;
-
-		if (sv->length != temp->length)
-			continue;
-
-		if (sv->str_type != temp->str_type)
-			continue;
-
-		if (memcmp(temp->value, value, s_len) != 0)
-			continue;
-
-		result = temp;
-		break;
+		if (sv->crc == temp->crc &&
+			sv->length == temp->length &&
+			sv->str_type == temp->str_type &&
+			memcmp(temp->value, value, s_len) == 0)
+		{
+			result = temp;
+			break;
+		}
 	}
 
 	if (!result)
@@ -86,13 +88,14 @@ str_value* str_container::do_dock(str_c value, u32 s_len, str_type s_type)
 
 		result->crc = sv->crc;
 		result->length = sv->length;
-		result->next = sv->next;
+		result->next = s_str_buckets[b];
 		result->str_type = sv->str_type;
 		result->refs = 0;
 
-		memcpy(result->value, value, s_len_with_zero);
+		memcpy(result->value, value, s_len);
+		result->value[s_len] = '\0';
 
-		buckets.push_back(result);
+		s_str_buckets[b] = result;
 	}
 
     unlock();
@@ -115,25 +118,6 @@ str_value* str_container::dock(str_c value, str_type s_type)
 	if (*value)
 	{
 		return do_dock(value, strlen(value), s_type);
-	}
-	return zero_len_str;
-}
-
-str_value* str_container::dock_crc(u32 s_crc, str_type s_type)
-{
-	for (int i = 0; i < buckets.size(); i++)
-	{
-		str_value* temp = buckets[i];
-		if (!temp)
-			continue;
-
-		if (temp->str_type != s_type)
-			continue;
-
-		if (temp->crc == s_crc)
-		{
-			return temp;
-		}
 	}
 	return zero_len_str;
 }
@@ -247,10 +231,168 @@ smem_container::smem_container(const smem_container* other)
 	buckets = other->buckets;
 }
 
-str_value* str_shared::crc()
-{
-	if (p_)
-		return (str_value*)p_->crc;
+const str_shared str_shared::empty;
 
-	return p_;
+void str_shared::_set(str_value* rhs)
+{
+	if (rhs)
+		_InterlockedIncrement(&rhs->refs);
+	_dec();
+	p_ = rhs;
 }
+
+void str_shared::_set(u32 len, str_c rhs, u16 type)
+{
+	str_value* v = nullptr;
+	if (rhs)
+	{
+		str_container* sc = ensure_string_container();
+		if (len)
+			v = sc->do_dock(rhs, len, static_cast<str_type>(type));
+		else
+		{
+			v = sc->dock("", static_cast<str_type>(type));
+		}
+		if (v)
+			_InterlockedIncrement(&v->refs);
+	}
+	_dec();
+	p_ = v;
+}
+
+void str_shared::_set(str_shared const& rhs, u16 type)
+{
+	str_value* p = rhs.p_;
+	if (p)
+	{
+		if (p->str_type != type)
+		{
+			_set(p->value, type);
+			return;
+		}
+		_InterlockedIncrement(&p->refs);
+	}
+	_dec();
+	p_ = p;
+}
+
+u32 str_shared::crc() const
+{
+	return p_ ? p_->crc : 0;
+}
+
+int str_shared::equal(const char* rhs) const
+{
+	if (!p_)
+		return rhs == nullptr;
+	if (!rhs)
+		return 0;
+	return strcmp(p_->value, rhs) == 0;
+}
+
+str_shared str_shared::crc2str(u32 crc_value, str_type stype)
+{
+	str_shared result;
+	if (crc_value)
+	{
+		str_value* v = ensure_string_container()->dock_crc(crc_value, static_cast<u16>(stype));
+		if (!v)
+			debug::fatal("cannot dock crc for type %d (%8X) ", static_cast<int>(stype), crc_value);
+		result._set(v);
+	}
+	return result;
+}
+
+str_value* str_container::dock_crc(u32 s_crc, u16 s_type)
+{
+	lock();
+	gc_step();
+	str_value* result = nullptr;
+	const u32 b = s_crc & 4095u;
+	for (str_value* cur = s_str_buckets[b]; cur; cur = cur->next)
+	{
+		if (cur->crc == s_crc && cur->str_type == s_type)
+		{
+			_InterlockedIncrement(&cur->refs);
+			result = cur;
+			break;
+		}
+	}
+	unlock();
+	if (!result && s_crc == 0xFFFFFFFFu)
+		result = do_dock("", 0, static_cast<str_type>(s_type));
+	return result;
+}
+
+smem_value* smem_container::dock(u32 crc, u32 count, u32 elen, void* ptr, const char* /*_*/)
+{
+	lock();
+	const u32 total_bytes = count * elen;
+	smem_value* found = nullptr;
+	for (u32 i = 0; i < buckets.size(); ++i)
+	{
+		for (smem_value* cur = buckets[i]; cur; cur = cur->next)
+		{
+			if (cur->crc == crc && cur->length == total_bytes && (!total_bytes || memcmp(cur->value, ptr, total_bytes) == 0))
+			{
+				cur->inc();
+				found = cur;
+				break;
+			}
+		}
+		if (found)
+			break;
+	}
+	if (!found)
+	{
+		smem_value* nv = static_cast<smem_value*>(malloc(sizeof(smem_value) + total_bytes));
+		R_ASSERT(nv);
+		nv->next = buckets.empty() ? nullptr : buckets[0];
+		nv->reference = 1;
+		nv->crc = crc;
+		nv->length = total_bytes;
+		nv->padding = nullptr;
+		if (total_bytes && ptr)
+			memcpy(nv->value, ptr, total_bytes);
+		if (buckets.empty())
+			buckets.push_back(nv);
+		else
+			buckets[0] = nv;
+		found = nv;
+	}
+	unlock();
+	return found;
+}
+
+u_identifier::u_identifier() = default;
+u_identifier::u_identifier(const u_identifier& rhs) : _text(rhs._text) {}
+u_identifier::u_identifier(const str_shared& rhs) : _text(rhs) {}
+u_identifier::u_identifier(u32 crc_val, str_shared::str_type type) { _set(crc_val, type); }
+u_identifier::u_identifier(const char* rhs, str_shared::str_type type) : _text(rhs, type) {}
+u_identifier::~u_identifier() = default;
+
+u_identifier& u_identifier::operator=(const u_identifier& rhs)
+{
+	_text = rhs._text;
+	return *this;
+}
+
+int u_identifier::operator!=(const u_identifier& rhs) const
+{
+	return _text._get() != rhs._text._get();
+}
+
+void u_identifier::_set(const str_shared& rhs)
+{
+	_text = rhs;
+}
+
+void u_identifier::_set(u32 crc_val, str_shared::str_type type)
+{
+	_text = str_shared::crc2str(crc_val, type);
+}
+
+const char* u_identifier::c_str() const { return _text.c_str(); }
+int u_identifier::is_initialized() const { return _text._get() != nullptr; }
+int u_identifier::is_valid() const { return _text._get() != nullptr && _text.size() > 0; }
+u32 u_identifier::value() const { return _text.crc(); }

@@ -21,11 +21,11 @@ namespace
 }
 
 u_memory* memInstance = nullptr;
-UCORE_API u_memory* memory()
+UCORE_API u_memory& memory()
 {
 	if (!memInstance)
 		memInstance = new u_memory();
-	return memInstance;
+	return *memInstance;
 }
 
 u_memory::u_memory() : threading::mutex("global-heap")
@@ -97,6 +97,27 @@ const u_memory::poolreg u_memory::front_pool()
 	return pools.front();
 }
 
+struct dbg_alloc_rec { void* p; u64 size; u64 align; void* caller; const char* tag; };
+static dbg_alloc_rec g_dbg_ring[8192];
+static volatile long g_dbg_ring_idx = 0;
+extern "C" UCORE_API void dbg_alloc_lookup(void* p)
+{
+	for (int i = 0; i < 8192; ++i)
+		if (g_dbg_ring[i].p == p)
+		{
+			char b[256];
+			sprintf_s(b, "ALLOC-REC p=%p size=%llu align=%llu caller=%p tag=%s\n", p, g_dbg_ring[i].size, g_dbg_ring[i].align, g_dbg_ring[i].caller, g_dbg_ring[i].tag ? g_dbg_ring[i].tag : "?");
+			OutputDebugStringA(b);
+			return;
+		}
+	{
+		char b[128];
+		sprintf_s(b, "ALLOC-REC not found in main_realloc ring (p=%p)\n", p);
+		OutputDebugStringA(b);
+	}
+	memory().dbg_dump_pools();
+}
+
 void* u_memory::main_realloc(void* ptr, u64 size, u64 align, const char* _, bool allow_out_of_memory)
 {
 	++stat_calls;
@@ -104,16 +125,21 @@ void* u_memory::main_realloc(void* ptr, u64 size, u64 align, const char* _, bool
 	lock();
 	void* alloc = pool_realloc(pools.front().pool, static_cast<char*>(ptr), size, align, _, allow_out_of_memory);
 	unlock();
+	if (size && alloc)
+	{
+		long i = _InterlockedIncrement(&g_dbg_ring_idx) & 8191;
+		g_dbg_ring[i] = { alloc, size, align, _ReturnAddress(), _ };
+	}
 
 	return alloc;
 }
 
-u64 u_memory::mblock_size(void* ptr, u32)
+u32 u_memory::mblock_size(void* ptr, u32)
 {
-	return tlsf_block_size(ptr);
+	return static_cast<u32>(tlsf_block_size(ptr));
 }
 
-void u_memory::_compact(u32)
+void u_memory::_compact(int)
 {
 	trim_system_memory();
 }
@@ -257,21 +283,21 @@ void u_memory::xmem_free(void* ptr, const char* _)
 
 char* u_memory::xmem_realloc_aligned(char* ptr, u64 size, const char* _)
 {
-	return xmem_realloc(ptr, (size + 63ull) & ~63ull, 0x40u, _);
+	return static_cast<char*>(xmem_realloc(ptr, (size + 63ull) & ~63ull, 0x40u, _));
 }
 
-char* u_memory::xmem_realloc(char* ptr, u64 size, u64 align, const char* _)
+void* u_memory::xmem_realloc(void* ptr, u64 size, u64 align, const char* _)
 {
 	if (!xmem_pool)
-		return static_cast<char*>(main_realloc(ptr, size, align, _, false));
+		return main_realloc(ptr, size, align, _, false);
 
-	const bool in_xmem = ptr >= xmem_pool && ptr <= static_cast<char*>(xmem_pool) + XMEM_SIZE;
+	const bool in_xmem = ptr >= xmem_pool && static_cast<const char*>(ptr) <= static_cast<const char*>(xmem_pool) + XMEM_SIZE;
 	if (!size)
 	{
 		if (in_xmem)
 		{
 			xmem_lock.lock();
-			char* res = pool_realloc(xmem_pool, ptr, 0, align, _, false);
+			void* res = pool_realloc(xmem_pool, ptr, 0, align, _, false);
 			xmem_lock.unlock();
 			return res;
 		}
@@ -284,7 +310,7 @@ char* u_memory::xmem_realloc(char* ptr, u64 size, u64 align, const char* _)
 		if (cur_size >= size)
 			return ptr;
 
-		char* new_ptr = xmem_realloc(nullptr, size, align, _);
+		void* new_ptr = xmem_realloc(nullptr, size, align, _);
 		const size_t copy_bytes = static_cast<size_t>((cur_size < size) ? cur_size : size);
 		memcpy(new_ptr, ptr, copy_bytes);
 		xmem_realloc(ptr, 0, 0, _);
@@ -292,7 +318,7 @@ char* u_memory::xmem_realloc(char* ptr, u64 size, u64 align, const char* _)
 	}
 
 	lock();
-	char* res = pool_realloc(xmem_pool, nullptr, size, align, _, true);
+	void* res = pool_realloc(xmem_pool, nullptr, size, align, _, true);
 	unlock();
 	if (res)
 		return res;
@@ -301,4 +327,8 @@ char* u_memory::xmem_realloc(char* ptr, u64 size, u64 align, const char* _)
 	res = pool_realloc(pools.front().pool, nullptr, size, align, _, true);
 	unlock();
 	return res;
+}
+
+void xmem_check()
+{
 }
