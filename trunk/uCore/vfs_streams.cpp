@@ -1,562 +1,677 @@
 #include "stdafx.h"
 #include "vfs_streams.h"
 
-vfs::reader_base::reader_base(const u8* data, u32 size, u32 iterpos)
-{
-    __data = data;
-    __pos = 0;
-    __size = size;
-    __iterpos = iterpos;
-}
-
 vfs::reader_base::reader_base()
 {
-    __data = nullptr;
-    __pos = 0;
-    __iterpos = 0;
+	__data = nullptr;
+	__pos = 0;
+	__size = 0;
+	__iterpos = 0;
+}
+
+vfs::reader_base::reader_base(const u8* data, u32 size, u32 iterpos)
+{
+	__data = data;
+	__pos = 0;
+	__size = size;
+	__iterpos = iterpos;
 }
 
 void vfs::reader_base::init(const vfs::reader_base* from)
 {
-    __pos = from->__pos;
-    __data = from->__data;
-    __iterpos = from->__iterpos;
+	R_ASSERT(from);
+	__data = from->__data;
+	__pos = from->__pos;
+	__size = from->__size;
+	__iterpos = from->__iterpos;
 }
 
 void vfs::reader_base::init(const u8* data, u32 size, u32 iterpos, u32 pos)
 {
-    __data = data;
-    __size = size;
-    __pos = pos;
-    __iterpos = iterpos;
+	R_ASSERT(pos <= size);
+	__data = data;
+	__size = size;
+	__pos = pos;
+	__iterpos = iterpos;
 }
 
 void vfs::reader_base::advance(int cnt)
 {
-    __pos += cnt;
-    R_ASSERT((__pos<=__size) && (__pos>=0));
+	const s64 next_pos = static_cast<s64>(__pos) + static_cast<s64>(cnt);
+	R_ASSERT(next_pos >= 0 && next_pos <= static_cast<s64>(__size));
+	__pos = static_cast<u32>(next_pos);
 }
 
 u64 vfs::reader_base::advance_term_string()
 {
-    u32 sz = 0;
-    char* src = (char*)__data;
-    while (!eof()) 
-    {
-        __pos++;
-        sz++;
-        if (!eof() && is_term(src[__pos])) 
-        {
-            while (!eof() && is_term(src[__pos])) __pos++;
-            break;
-        }
-    }
-    return sz;
+	u32 sz = 0;
+	const char* src = reinterpret_cast<const char*>(__data);
+	while (!eof())
+	{
+		__pos++;
+		sz++;
+		if (!eof() && is_term(src[__pos]))
+		{
+			while (!eof() && is_term(src[__pos]))
+				__pos++;
+			break;
+		}
+	}
+	return sz;
 }
 
 u64 vfs::reader_base::chunk_find(u32 ID)
 {
-    u32	dwSize, dwType;
-    rewind();
-    while (!eof())
-    {
-        dwType = r_u32();
-        dwSize = r_u32();
+	rewind();
+	while (elapsed() >= sizeof(u32) * 2)
+	{
+		const u32 dwType = r_u32();
+		const u32 dwSize = r_u32();
 
-        if (dwType == ID)
-            return dwSize;
+		if (dwType == ID)
+			return dwSize;
 
-        advance(dwSize);
-    }
-    return 0;
+		advance(static_cast<int>(dwSize));
+	}
+	return 0;
 }
 
 const u8* vfs::reader_base::current_pointer()
 {
-    return &__data[__pos];
+	return __data ? (__data + __pos) : nullptr;
 }
 
 const u8* vfs::reader_base::data()
 {
-    return __data;
+	return __data;
 }
 
 u32 vfs::reader_base::elapsed()
 {
-    return __size - __pos;
+	return (__pos <= __size) ? (__size - __pos) : 0;
 }
 
 bool vfs::reader_base::eof()
 {
-    return __size - __pos <= 0;
+	return __pos >= __size;
 }
 
 u32 vfs::reader_base::length()
 {
-    return __size;
+	return __size;
 }
 
 void vfs::reader_base::r(void* p, int c)
 {
-    R_ASSERT(__pos+c<=__size);
-    memcpy(p, &__data[__pos], c);
-    advance(c);
+	R_ASSERT(c >= 0);
+	R_ASSERT(static_cast<u64>(__pos) + static_cast<u64>(c) <= static_cast<u64>(__size));
+	if (c > 0)
+	{
+		R_ASSERT(p && __data);
+		memcpy(p, __data + __pos, static_cast<size_t>(c));
+		advance(c);
+	}
 }
 
 float vfs::reader_base::r_angle16()
 {
-    return r_fp32_q16(0.0f, PI_MUL_2);
+	return r_fp32_q16(0.0f, PI_MUL_2);
 }
 
 float vfs::reader_base::r_angle8()
 {
-    return r_fp32_q8(0.0f, PI_MUL_2);
+	return r_fp32_q8(0.0f, PI_MUL_2);
 }
 
 void vfs::reader_base::r_dir(Fvector3* A)
 {
-    u16 t = r_u16();
-    Fvector3 r;
-    Fvector3 d = compression::decompress::normal(r, t);
-
-    A->x = d.x;
-    A->z = d.z;
+	R_ASSERT(A);
+	const u16 packed = r_u16();
+	Fvector3 tmp{};
+	*A = compression::decompress::normal(tmp, packed);
 }
 
 float vfs::reader_base::r_fp32()
 {
-    float tmp;
-    r(&tmp, sizeof(tmp));
-    return tmp;
+	float tmp = 0.0f;
+	r(&tmp, sizeof(tmp));
+	return tmp;
 }
 
 float vfs::reader_base::r_fp32_q16(float min, float max)
 {
-    u16	val = r_u16();
-    float A = (float(val) * (max - min)) / 65535.f + min;		// floating-point-error possible
-    VERIFY((A >= min - EPS_S) && (A <= max + EPS_S));
-    return A;
+	const u16 val = r_u16();
+	const float result = (static_cast<float>(val) * (max - min)) / 65535.f + min; // floating-point-error possible
+	VERIFY((result >= min - EPS_S) && (result <= max + EPS_S));
+	return result;
 }
 
 float vfs::reader_base::r_fp32_q8(float min, float max)
 {
-    u8 val = r_u8();
-    float	A = (float(val) / 255.0001f) * (max - min) + min;	// floating-point-error possible
-    VERIFY((A >= min) && (A <= max));
-    return	A;
+	const u8 val = r_u8();
+	const float result = (static_cast<float>(val) / 255.0001f) * (max - min) + min; // floating-point-error possible
+	VERIFY((result >= min) && (result <= max));
+	return result;
 }
 
 void vfs::reader_base::r_matrix(Fmatrix& M)
 {
-    r(&M, sizeof(M));
-}
-
-void vfs::reader_base::r_matrix(Fmatrix& M)
-{
-    r(&M, sizeof(M));
+	r(&M, sizeof(M));
 }
 
 void vfs::reader_base::r_matrix_43T(Fmatrix43& M)
 {
-    r(&M, sizeof(M));
+	r(&M, sizeof(M));
 }
 
 s8 vfs::reader_base::r_s8()
 {
-    s8 tmp;
-    r(&tmp, sizeof(tmp));
-    return tmp;
+	s8 tmp = 0;
+	r(&tmp, sizeof(tmp));
+	return tmp;
 }
 
 s16 vfs::reader_base::r_s16()
 {
-    s16 tmp;
-    r(&tmp, sizeof(tmp));
-    return tmp;
+	s16 tmp = 0;
+	r(&tmp, sizeof(tmp));
+	return tmp;
 }
 
 s32 vfs::reader_base::r_s32()
 {
-    s32 tmp;
-    r(&tmp, sizeof(tmp));
-    return tmp;
+	s32 tmp = 0;
+	r(&tmp, sizeof(tmp));
+	return tmp;
 }
 
 s64 vfs::reader_base::r_s64()
 {
-    s64 tmp;
-    r(&tmp, sizeof(tmp));
-    return tmp;
+	s64 tmp = 0;
+	r(&tmp, sizeof(tmp));
+	return tmp;
 }
 
 void vfs::reader_base::r_string(char* dest, u32 tgt_sz)
 {
-    char* src = (char*)__data + __pos;
-    u32 sz = advance_term_string();
-    R_ASSERT2(sz < (tgt_sz - 1), "Dest string less than needed.");
-    strncpy(dest, src, sz);
-    dest[sz] = 0;
+	R_ASSERT(dest && tgt_sz > 0);
+	const char* src = reinterpret_cast<const char*>(__data + __pos);
+	const u32 sz = static_cast<u32>(advance_term_string());
+	R_ASSERT2(sz < tgt_sz, "Dest string less than needed.");
+	if (sz > 0)
+		memcpy(dest, src, sz);
+	dest[sz] = 0;
 }
 
 void vfs::reader_base::r_string(u_string& dest)
 {
-    char* src = (char*)__data + __pos;
-    u32 sz = advance_term_string();
-    dest.assign(src, sz);
+	const char* src = reinterpret_cast<const char*>(__data + __pos);
+	const u32 sz = static_cast<u32>(advance_term_string());
+	dest.assign(src, sz);
 }
 
 void vfs::reader_base::r_stringz(char* dest, u32 tgt_sz)
 {
-    char* src = (char*)__data;
-    u32 sz = strlen(src);
-    R_ASSERT2(sz < tgt_sz, "Dest string less than needed.");
-    while ((src[__pos] != 0) && (!eof())) *dest++ = src[__pos++];
-    *dest = 0;
-    __pos++;
+	R_ASSERT(dest && tgt_sz > 0);
+	R_ASSERT(__data || eof());
+
+	const char* src = reinterpret_cast<const char*>(__data + __pos);
+	const u32 rem = elapsed();
+	u32 len = 0;
+	while (len < rem && src[len] != '\0')
+		++len;
+
+	R_ASSERT2(len < tgt_sz, "Dest string less than needed.");
+	if (len > 0)
+		memcpy(dest, src, len);
+	dest[len] = '\0';
+
+	__pos += len;
+	if (!eof())
+		++__pos;
 }
 
 void vfs::reader_base::r_stringz(str_shared& dest, str_type type)
 {
-    dest._set((char*)(__data + __pos), type);
-    __pos += (dest.size() + 1);
+	R_ASSERT(__data || eof());
+	const char* src = reinterpret_cast<const char*>(__data + __pos);
+	const u32 rem = elapsed();
+	u32 len = 0;
+	while (len < rem && src[len] != '\0')
+		++len;
+	R_ASSERT(len < rem); // Require null terminator within stream bounds
+
+	dest._set(src, type);
+	__pos += len + 1;
 }
 
 void vfs::reader_base::r_stringz(u_string& dest)
 {
-    dest.assign((char*)(__data + __pos));
-    __pos += int(dest.size() + 1);
-};
+	R_ASSERT(__data || eof());
+	const char* src = reinterpret_cast<const char*>(__data + __pos);
+	const u32 rem = elapsed();
+	u32 len = 0;
+	while (len < rem && src[len] != '\0')
+		++len;
+	R_ASSERT(len < rem); // Require null terminator within stream bounds
+
+	dest.assign(src, len);
+	__pos += len + 1;
+}
 
 u8 vfs::reader_base::r_u8()
 {
-    u8 tmp;
-    r(&tmp, sizeof(tmp));
-    return tmp;
+	u8 tmp = 0;
+	r(&tmp, sizeof(tmp));
+	return tmp;
 }
 
 u16 vfs::reader_base::r_u16()
 {
-    u16 tmp;
-    r(&tmp, sizeof(tmp));
-    return tmp;
+	u16 tmp = 0;
+	r(&tmp, sizeof(tmp));
+	return tmp;
 }
 
 u32 vfs::reader_base::r_u32()
 {
-    u32 tmp;
-    r(&tmp, sizeof(tmp));
-    return tmp;
+	u32 tmp = 0;
+	r(&tmp, sizeof(tmp));
+	return tmp;
 }
 
 u64 vfs::reader_base::r_u64()
 {
-    u64 tmp;
-    r(&tmp, sizeof(tmp));
-    return tmp;
+	u64 tmp = 0;
+	r(&tmp, sizeof(tmp));
+	return tmp;
 }
 
 void vfs::reader_base::r_vec2f(Fvector2* v)
 {
-    r(&v, sizeof(Fvector2));
+	R_ASSERT(v);
+	r(v, sizeof(*v));
 }
 
 void vfs::reader_base::r_vec2i(Ivector2* v)
 {
-    r(&v, sizeof(Ivector2));
+	R_ASSERT(v);
+	r(v, sizeof(*v));
 }
 
 void vfs::reader_base::r_vec3f(Fvector3* v)
 {
-    r(&v, sizeof(Fvector3));
+	R_ASSERT(v);
+	r(v, sizeof(*v));
 }
 
 void vfs::reader_base::r_vec3i(Ivector3* v)
 {
-    r(&v, sizeof(Ivector3));
+	R_ASSERT(v);
+	r(v, sizeof(*v));
 }
 
 void vfs::reader_base::r_vec4f(Fvector4* v)
 {
-    r(&v, sizeof(Fvector4));
+	R_ASSERT(v);
+	r(v, sizeof(*v));
 }
 
 void vfs::reader_base::r_vec4i(Ivector4* v)
 {
-    r(&v, sizeof(Ivector4));
+	R_ASSERT(v);
+	r(v, sizeof(*v));
 }
 
 void vfs::reader_base::rewind()
 {
-    seek(0);
+	seek(0);
 }
 
 void vfs::reader_base::seek(u32 ptr)
 {
-    __pos = ptr;
-    R_ASSERT((__pos <= __size) && (__pos >= 0));
+	R_ASSERT(ptr <= __size);
+	__pos = ptr;
 }
 
 void vfs::reader_base::skip_stringz()
 {
-    char* src = (char*)__data;
-    while ((src[__pos] != 0) && (!eof())) __pos++;
-    __pos++;
+	while (!eof() && __data[__pos] != 0)
+		++__pos;
+	if (!eof())
+		++__pos;
 }
 
 u32 vfs::reader_base::tell()
 {
-    return __pos;
+	return __pos;
 }
 
 vfs::ireader::ireader()
 {
-    __data = 0;
-    __pos = 0;
-    __iterpos = 0;
+	__data = nullptr;
+	__pos = 0;
+	__size = 0;
+	__iterpos = 0;
 }
 
 vfs::ireader::ireader(const u8* data, u32 size, u32 iterpos)
 {
-    __pos = 0;
-    __data = data;
-    __size = size;
-    __iterpos = iterpos;
+	__data = data;
+	__pos = 0;
+	__size = size;
+	__iterpos = iterpos;
 }
 
 vfs::ireader::ireader(const vfs::ireader* other)
 {
-    __pos = other->__pos;
-    __data = other->__data;
-    __iterpos = other->__iterpos;
+	R_ASSERT(other);
+	__data = other->__data;
+	__pos = other->__pos;
+	__size = other->__size;
+	__iterpos = other->__iterpos;
 }
 
 vfs::ireader* vfs::ireader::chunk_open(vfs::ireader* result, u32 ID)
 {
-    u64 sz = chunk_find(ID);
-    if (sz)
-    {
-        return new vfs::ireader(__data, __size, __iterpos);
-    }
-    return nullptr;
+	const u32 sz = static_cast<u32>(chunk_find(ID));
+	if (sz > 0)
+	{
+		R_ASSERT(sz <= elapsed());
+		const u8* chunk_data = __data + __pos;
+		const u32 chunk_end = __pos + sz;
+		if (result)
+		{
+			result->init(chunk_data, sz, chunk_end, 0);
+			return result;
+		}
+		return new vfs::ireader(chunk_data, sz, chunk_end);
+	}
+
+	if (result)
+	{
+		result->init(nullptr, 0, 0, 0);
+		return result;
+	}
+	return nullptr;
 }
 
 vfs::ireader* vfs::ireader::chunk_open_at_current_position(vfs::ireader* result, u32 ID)
 {
-    u32 type = r_u32();
-    R_ASSERT2(!ID || type == ID, "incorrent chunk ID");
-    u32 sz = r_u32();
-    if (sz)
-    {
-        vfs::ireader* reader = new vfs::ireader(__data, sz, __pos + __size);
-        advance(sz);
-        return reader;
-    }
-    return nullptr;
+	R_ASSERT(elapsed() >= sizeof(u32) * 2);
+	const u32 type = r_u32();
+	R_ASSERT2(!ID || type == ID, "incorrect chunk ID");
+	const u32 sz = r_u32();
+	if (sz > 0)
+	{
+		const u8* chunk_data = __data + __pos;
+		const u32 chunk_end = __pos + sz;
+		advance(static_cast<int>(sz));
+		if (result)
+		{
+			result->init(chunk_data, sz, chunk_end, 0);
+			return result;
+		}
+		return new vfs::ireader(chunk_data, sz, chunk_end);
+	}
+
+	if (result)
+	{
+		result->init(nullptr, 0, 0, 0);
+		return result;
+	}
+	return nullptr;
 }
 
 u32 vfs::ireader::chunk_open_at_current_position(u32 ID, vfs::ireader* result)
 {
-    u32 type = r_u32();
-    R_ASSERT2(!ID || type == ID, "incorrect chunk ID");
+	R_ASSERT(elapsed() >= sizeof(u32) * 2);
+	const u32 type = r_u32();
+	R_ASSERT2(!ID || type == ID, "incorrect chunk ID");
 
-    u32 sz = r_u32();
-    if (!sz)
-        return 0;
+	const u32 sz = r_u32();
+	if (!sz)
+		return 0;
 
-    if (!result)
-    {
-        result = new vfs::ireader();
-    }
-    result->__size = sz;
-    result->__pos = 0;
-    result->__data = &__data[__pos];
-    result->__iterpos = __pos + sz;
-    advance(sz);
-    return sz;
+	if (result)
+		result->init(__data + __pos, sz, __pos + sz, 0);
+
+	advance(static_cast<int>(sz));
+	return sz;
 }
 
 vfs::ireader* vfs::ireader::chunk_open_iterator(vfs::ireader* result, u32* ID, vfs::ireader* prev)
 {
-    seek(sizeof(void*));
-    if (!eof())
-    {
-        u32 sz = r_u32();
-        vfs::ireader* r = new vfs::ireader(__data, sz, __pos + sz);
-        return r;
-    }
-    return result;
+	if (prev)
+		seek(prev->__iterpos);
+	else
+		rewind();
+
+	if (elapsed() >= sizeof(u32) * 2)
+	{
+		const u32 id = r_u32();
+		if (ID)
+			*ID = id;
+		const u32 sz = r_u32();
+		const u8* chunk_data = __data + __pos;
+		const u32 chunk_end = __pos + sz;
+		advance(static_cast<int>(sz));
+
+		if (result)
+		{
+			result->init(chunk_data, sz, chunk_end, 0);
+			return result;
+		}
+		return new vfs::ireader(chunk_data, sz, chunk_end);
+	}
+
+	if (result)
+		result->init(nullptr, 0, 0, 0);
+	return result;
 }
 
 bool vfs::ireader::chunk_open_try_current(u32 ID, vfs::ireader* result)
 {
-    u32 type = r_u32();
-    u32 sz;
-    if (type == ID)
-    {
-        sz = r_u32();
-    }
-    else
-    {
-        sz = chunk_find(ID);
-    }
+	u32 sz = 0;
+	if (elapsed() >= sizeof(u32) * 2)
+	{
+		const u32 saved_pos = __pos;
+		const u32 type = r_u32();
+		if (type == ID)
+		{
+			sz = r_u32();
+		}
+		else
+		{
+			__pos = saved_pos;
+			sz = static_cast<u32>(chunk_find(ID));
+		}
+	}
+	else
+	{
+		sz = static_cast<u32>(chunk_find(ID));
+	}
 
-    if (!sz)
-        return false;
+	if (!sz)
+		return false;
 
-    if (!result)
-    {
-        result = new vfs::ireader();
-    }
-    result->__size = sz;
-    result->__pos = 0;
-    result->__data = __data;
-    result->__iterpos = __pos + sz;
-    return true;
+	R_ASSERT(sz <= elapsed());
+	if (result)
+		result->init(__data + __pos, sz, __pos + sz, 0);
+
+	return true;
 }
 
 bool vfs::ireader::chunk_read(u32 ID, void* dest, u32 dest_size)
 {
-    u32 sz = chunk_find(ID);
-    if (!sz || sz > dest_size)
-        return false;
+	R_ASSERT(dest);
+	const u32 sz = static_cast<u32>(chunk_find(ID));
+	if (!sz || sz > dest_size)
+		return false;
 
-    r(dest, sz);
-    return true;
+	r(dest, static_cast<int>(sz));
+	return true;
 }
 
 u64 vfs::ireader::chunk_skip_at_current_position(u32 ID)
 {
-    u32 type = r_u32();
+	R_ASSERT(elapsed() >= sizeof(u32) * 2);
+	const u32 type = r_u32();
+	R_ASSERT2(!ID || type == ID, "incorrect chunk ID");
 
-    R_ASSERT2(!ID || type == ID, "incorrect chunk ID");
-
-    u32 sz = r_u32();
-    return sz;
+	const u32 sz = r_u32();
+	advance(static_cast<int>(sz));
+	return sz;
 }
 
 u64 vfs::ireader::chunk_test(u32 ID)
 {
-    rewind();
-    if (eof())
-        return 0;
-
-    u32 sz = 0;
-    while (TRUE)
-    {
-        u32 id = r_u32();
-
-        sz = r_u32();
-        if (id == ID)
-            break;
-
-        return 0;
-    }
-    return sz;
+	return chunk_find(ID);
 }
 
 vfs::ireader* vfs::ireader::chunk_try_open_at_current_position(vfs::ireader* result, u32 ID)
 {
-    u32 type = r_u32();
-    if (type != ID)
-        return nullptr;
+	if (elapsed() < sizeof(u32) * 2)
+	{
+		if (result)
+			result->init(nullptr, 0, 0, 0);
+		return result;
+	}
 
-    {
-        u32 sz = r_u32();
-        if (sz)
-        {
-            vfs::ireader* res = new vfs::ireader(__data, sz, __pos + sz);
-            return res;
-        }
-    }
-    return nullptr;
+	const u32 saved_pos = __pos;
+	const u32 type = r_u32();
+	if (type != ID)
+	{
+		__pos = saved_pos;
+		if (result)
+			result->init(nullptr, 0, 0, 0);
+		return result;
+	}
+
+	const u32 sz = r_u32();
+	if (sz > 0)
+	{
+		const u8* chunk_data = __data + __pos;
+		const u32 chunk_end = __pos + sz;
+		advance(static_cast<int>(sz));
+		if (result)
+		{
+			result->init(chunk_data, sz, chunk_end, 0);
+			return result;
+		}
+		return new vfs::ireader(chunk_data, sz, chunk_end);
+	}
+
+	if (result)
+		result->init(nullptr, 0, 0, 0);
+	return result;
 }
 
 bool vfs::ireader::chunk_try_open_at_current_position(u32 ID, u32* size)
 {
-    u32 type = r_u32();
+	if (elapsed() < sizeof(u32) * 2)
+		return false;
 
-    if (type != ID)
-        return false;
+	const u32 saved_pos = __pos;
+	const u32 type = r_u32();
+	if (type != ID)
+	{
+		__pos = saved_pos;
+		return false;
+	}
 
-    *size = r_u32();
-    return true;
+	const u32 sz = r_u32();
+	if (size)
+		*size = sz;
+	return true;
 }
 
 bool vfs::ireader::chunk_try_open_at_current_position(u32 ID, vfs::ireader* result)
 {
-    u32 id_search = r_u32();
-    if (id_search != ID)
-        return false;
+	if (elapsed() < sizeof(u32) * 2)
+		return false;
 
-    u32 sz = r_u32();
-    if (eof())
-        return false;
+	const u32 saved_pos = __pos;
+	const u32 id_search = r_u32();
+	if (id_search != ID)
+	{
+		__pos = saved_pos;
+		return false;
+	}
 
-    if (!result)
-    {
-        result = new vfs::ireader();
-    }
-    result->__size = sz;
-    result->__pos = 0;
-    result->__data = __data;
-    result->__iterpos = __pos + sz;
-    return true;
+	const u32 sz = r_u32();
+	if (sz > elapsed())
+	{
+		__pos = saved_pos;
+		return false;
+	}
+
+	if (result)
+		result->init(__data + __pos, sz, __pos + sz, 0);
+
+	advance(static_cast<int>(sz));
+	return true;
 }
 
 void vfs::iwriter::chunk_open(u32 type)
 {
-    w_u32(type);
-    chunk_pos.push(tell());
-    w_u32(0);	// the place for 'size'
+	w_u32(type);
+	chunk_pos.push(tell());
+	w_u32(0); // Placeholder for chunk payload size
 }
 
 void vfs::iwriter::chunk_close()
 {
-    VERIFY(!chunk_pos.empty());
+	VERIFY(!chunk_pos.empty());
 
-    int pos = tell();
-    seek(chunk_pos.top());
-    w_u32(pos - chunk_pos.top() - 4);
-    seek(pos);
-    chunk_pos.pop();
+	const u32 pos = tell();
+	const u32 size_offset = chunk_pos.top();
+	R_ASSERT(pos >= size_offset + sizeof(u32));
+
+	seek(size_offset);
+	w_u32(pos - size_offset - sizeof(u32));
+	seek(pos);
+	chunk_pos.pop();
 }
 
-u32	vfs::iwriter::chunk_size()					// returns size of currently opened chunk, 0 otherwise
+u32 vfs::iwriter::chunk_size()
 {
-    if (chunk_pos.empty())
-        return 0;
+	if (chunk_pos.empty())
+		return 0;
 
-    return tell() - chunk_pos.top() - 4;
+	return tell() - chunk_pos.top() - sizeof(u32);
 }
 
 void vfs::iwriter::chunk_write(u32 type, void* data, u32 size)
 {
-    chunk_open(type);
-    w(data, size);
-    chunk_close();
+	chunk_open(type);
+	w(data, size);
+	chunk_close();
 }
 
 void vfs::iwriter::w_chunk_close8(u32 position)
 {
-    u32 size = chunk_pos.size() - position - 1;
-    R_ASSERT(size<256);
+	const u32 pos = tell();
+	R_ASSERT(pos > position);
+	const u32 size = pos - position - 1;
+	R_ASSERT(size < 256);
 
-    int pos = tell();
-    seek(position);
-    w_s8(size);
-    seek(pos);
+	seek(position);
+	w_u8(static_cast<u8>(size));
+	seek(pos);
 }
 
 void vfs::iwriter::w_chunk_open8(u32* position)
 {
-    *position = tell();
-    w_u8(0); // the place for 'size'
+	R_ASSERT(position);
+	*position = tell();
+	w_u8(0); // Placeholder for 8-bit chunk size
 }
 
 void vfs::iwriter::w_racc(u32 pos, const void* p, u32 count)
 {
-    u32 _pos = tell();
-    seek(pos);
-    w(p, count);
-    seek(_pos);
+	const u32 saved_pos = tell();
+	seek(pos);
+	w(p, count);
+	seek(saved_pos);
 }

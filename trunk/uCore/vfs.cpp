@@ -1,147 +1,169 @@
 #include "stdafx.h"
 #include "vfs.h"
 
+#ifndef EXTENSION_DESCRIPTION
+#define EXTENSION_DESCRIPTION "Files"
+#endif
+
 u64 vfs::exist_os_path(const char* path, const int file, u32* size)
 {
-    R_ASSERT(!file || !size);
+	R_ASSERT(path && *path);
+	R_ASSERT(file || !size); // Size output is only valid for file queries
 
-    _finddata_t r;
-    intptr_t ff = _findfirst(path, &r);
-    u64 time_write = 0;
-    if (ff != -1 && (file != 0) == ((r.attrib & _A_SUBDIR) == 0))
-    {
-        if (size)
-            *size = r.size;
-        time_write = r.time_write;
-    }
-    _findclose(ff);
-    return time_write;
+	_finddata_t r{};
+	const intptr_t ff = _findfirst(path, &r);
+	u64 time_write = 0;
+
+	if (ff != -1)
+	{
+		const bool is_file = (r.attrib & _A_SUBDIR) == 0;
+		if ((file != 0) == is_file)
+		{
+			if (size)
+				*size = r.size;
+			time_write = static_cast<u64>(r.time_write);
+		}
+		_findclose(ff);
+	}
+
+	return time_write;
 }
 
 void vfs::add_extension(char** dst, string1024* exts, const char* info, char* ext)
 {
-    rsize_t sz = sz_len(ext) + 4 + sz_len(info);
+	R_ASSERT(dst && *dst && info && ext);
 
-    sz_concat(*dst, sz, info, " (", ext, ")");
+	// Win32 OPENFILENAME filter entry: "Description (ext)\0ext\0", double-null terminated.
+	char* out = *dst;
+	const int desc_len = sprintf(out, "%s (%s)", info, ext);
+	if (desc_len >= 0)
+		out += desc_len + 1;
 
-    if (exts)
-    {
-        LPCSTR any = "*.*";
-        for (int i = 0; i < sz_len(any); i++)
-        {
-            if (strcmp(ext, "*.*"))
-                break;
-        }
-        if (sz_len(*exts))
-             sz_cat((char*)exts, sizeof(exts), ";");
-        sz_cat((char*)exts, sizeof(exts), ext);
-    }
+	const size_t ext_len = strlen(ext);
+	memcpy(out, ext, ext_len + 1);
+	out += ext_len + 1;
+	*out = '\0';
+	*dst = out;
+
+	if (exts && strcmp(ext, "*.*") != 0)
+	{
+		if (sz_len(*exts) != 0)
+			sz_cat(*exts, sizeof(*exts), ";");
+		sz_cat(*exts, sizeof(*exts), ext);
+	}
 }
 
 const char* vfs::make_filter(string1024* dest, const char* info, char* ext)
 {
-    char* v3; // rbx
-    char* v7; // rcx
-    char v8; // al
-    char* dst[2]; // [rsp+20h] [rbp-838h] BYREF
-    string1024 buf;
-    char exts[1024]; // [rsp+430h] [rbp-428h] BYREF
+	R_ASSERT(dest && info);
 
-    v3 = ext;
-    (*dest)[0] = 0;
-    if (ext)
-    {
-        dst[0] = (char*)dest;
-        buf[0] = 0;
-        exts[0] = 0;
-        char* v6 = strstr(ext, ";");
-        memset(buf, 0, sizeof(buf));
-        while (v6)
-        {
-            strncpy(buf, ext, v6 - ext);
-            if (*v6 == 59)
-                ++v6;
-            vfs::add_extension(dst, &exts, info, buf);
-            v3 = v6;
-            v6 = strstr(v6, ";");
-            memset(buf, 0, sizeof(buf));
-        }
-        v7 = (char*)(buf - ext);
-        do
-        {
-            v8 = *v3++;
-            v3[v7 - 1] = v8;
-        } while (v8);
-        vfs::add_extension(dst, &exts, info, buf);
-        if (sz_len(exts))
-            vfs::add_extension(dst, nullptr, "All Formats", exts);
-    }
-    return *dest;
+	(*dest)[0] = '\0';
+	if (!ext || !*ext)
+		return *dest;
+
+	char* cursor = *dest;
+	const char* cur = ext;
+	string1024 exts{};
+	string1024 token{};
+
+	while (*cur)
+	{
+		const char* sep = strchr(cur, ';');
+		const size_t raw_len = sep ? static_cast<size_t>(sep - cur) : strlen(cur);
+		const size_t copy_len = (raw_len < sizeof(token) - 1) ? raw_len : (sizeof(token) - 1);
+
+		memcpy(token, cur, copy_len);
+		token[copy_len] = '\0';
+
+		if (copy_len > 0)
+		{
+			const size_t used = static_cast<size_t>(cursor - *dest);
+			const size_t needed = strlen(info) + (copy_len * 2) + 6;
+			if (used + needed < sizeof(*dest))
+				vfs::add_extension(&cursor, &exts, info, token);
+		}
+
+		if (!sep)
+			break;
+		cur = sep + 1;
+	}
+
+	if (exts[0] != '\0')
+	{
+		const size_t used = static_cast<size_t>(cursor - *dest);
+		const size_t needed = sizeof("All Formats") + (strlen(exts) * 2) + 6;
+		if (used + needed < sizeof(*dest))
+			vfs::add_extension(&cursor, nullptr, "All Formats", exts);
+	}
+
+	return *dest;
 }
 
 u64 vfs::get_open_filename(
-    const char* title,
-    const char* init_dir,
-    char* buffer,
-    int sz_buffer,
-    const char* mask,
-    bool bMulti)
+	const char* title,
+	const char* init_dir,
+	char* buffer,
+	int sz_buffer,
+	const char* mask,
+	bool bMulti)
 {
-    R_ASSERT(buffer && (sz_buffer > 0));
+	R_ASSERT(buffer && (sz_buffer > 0));
 
-    string1024 flt;
-    vfs::make_filter(&flt, EXTENSION_DESCRIPTION, mask);
+	string1024 flt{};
+	vfs::make_filter(&flt, EXTENSION_DESCRIPTION, const_cast<char*>(mask));
 
-    tagOFNA ofn;
-    ofn.lStructSize = sizeof(OPENFILENAME);
-    ofn.hwndOwner = GetForegroundWindow();
-    ofn.lpstrDefExt = mask;
-    ofn.lpstrFile = buffer;
-    ofn.lpstrFilter = flt;
-    ofn.nMaxFile = sz_buffer;
-    ofn.nFilterIndex = sz_item_count(mask, ';') + 1;
-    ofn.lpstrTitle = title;
-    ofn.lpstrInitialDir = init_dir;
-    ofn.FlagsEx = OFN_EX_NOPLACESBAR;
-    ofn.Flags = (bMulti ? OFN_EXPLORER | OFN_ALLOWMULTISELECT : 0) | OFN_NOVALIDATE | OFN_ENABLETEMPLATEHANDLE;
-    u32 OpenFileNameA = GetOpenFileNameA(&ofn);
-    if (!OpenFileNameA)
-    {
-        rlog("GetOpenFileName failed: %d", CommDlgExtendedError());
-    }
-    _strlwr(buffer);
-    return OpenFileNameA;
+	OPENFILENAMEA ofn{};
+	ofn.lStructSize = sizeof(OPENFILENAMEA);
+	ofn.hwndOwner = GetForegroundWindow();
+	ofn.lpstrDefExt = mask;
+	ofn.lpstrFile = buffer;
+	ofn.lpstrFilter = flt;
+	ofn.nMaxFile = static_cast<DWORD>(sz_buffer);
+	ofn.nFilterIndex = (mask ? sz_item_count(mask, ';') : 0) + 1;
+	ofn.lpstrTitle = title;
+	ofn.lpstrInitialDir = init_dir;
+	ofn.FlagsEx = OFN_EX_NOPLACESBAR;
+	ofn.Flags = (bMulti ? (OFN_EXPLORER | OFN_ALLOWMULTISELECT) : 0) | OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_NOVALIDATE;
+
+	const BOOL ok = GetOpenFileNameA(&ofn);
+	if (!ok)
+		rlog("GetOpenFileName failed: %d", CommDlgExtendedError());
+	else
+		_strlwr(buffer);
+
+	return static_cast<u64>(ok);
 }
 
 u64 vfs::get_save_filename(
-    const char* title,
-    const char* init_dir,
-    char* buffer,
-    int sz_buffer,
-    const char* mask)
+	const char* title,
+	const char* init_dir,
+	char* buffer,
+	int sz_buffer,
+	const char* mask)
 {
-    R_ASSERT(buffer && (sz_buffer > 0));
+	R_ASSERT(buffer && (sz_buffer > 0));
 
-    string1024 flt;
-    vfs::make_filter(&flt, EXTENSION_DESCRIPTION, mask);
+	string1024 flt{};
+	vfs::make_filter(&flt, EXTENSION_DESCRIPTION, const_cast<char*>(mask));
 
-    tagOFNA ofn;
-    ofn.lStructSize = sizeof(OPENFILENAME);
-    ofn.hwndOwner = GetForegroundWindow();
-    ofn.lpstrDefExt = nullptr;
-    ofn.lpstrFile = buffer;
-    ofn.lpstrFilter = flt;
-    ofn.nMaxFile = sz_buffer;
-    ofn.lpstrTitle = title;
-    ofn.lpstrInitialDir = init_dir;
-    ofn.nFilterIndex = sz_item_count(mask, ';');
-    ofn.Flags = OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_OVERWRITEPROMPT;
-    ofn.FlagsEx = OFN_EX_NOPLACESBAR;
-    u32 SaveFileNameA = GetSaveFileNameA(&ofn);
-    if (!SaveFileNameA)
-    {
-        rlog("GetSaveFileName failed: %d", CommDlgExtendedError());
-    }
-    _strlwr(buffer);
-    return SaveFileNameA;
+	OPENFILENAMEA ofn{};
+	ofn.lStructSize = sizeof(OPENFILENAMEA);
+	ofn.hwndOwner = GetForegroundWindow();
+	ofn.lpstrDefExt = nullptr;
+	ofn.lpstrFile = buffer;
+	ofn.lpstrFilter = flt;
+	ofn.nMaxFile = static_cast<DWORD>(sz_buffer);
+	ofn.lpstrTitle = title;
+	ofn.lpstrInitialDir = init_dir;
+	ofn.nFilterIndex = mask ? sz_item_count(mask, ';') : 0;
+	ofn.Flags = OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_OVERWRITEPROMPT;
+	ofn.FlagsEx = OFN_EX_NOPLACESBAR;
+
+	const BOOL ok = GetSaveFileNameA(&ofn);
+	if (!ok)
+		rlog("GetSaveFileName failed: %d", CommDlgExtendedError());
+	else
+		_strlwr(buffer);
+
+	return static_cast<u64>(ok);
 }

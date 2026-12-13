@@ -1,118 +1,62 @@
 #include "stdafx.h"
 #include "u_string.h"
 
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <string_view>
+
 u_string u_string::vset(const char* format, va_list arg_list)
 {
-	u_string temp;
-	string4096 	buf;
-	int vs_sz = _vsnprintf(buf, sizeof(buf) - 1, format, arg_list);
-	buf[sizeof(buf) - 1] = 0;
-	if (vs_sz)	temp.assign(buf);
-	va_end(arg_list);
-	return 		temp;
+	string4096 buf{};
+	const int len = std::vsnprintf(buf, sizeof(buf) - 1, format, arg_list);
+	buf[sizeof(buf) - 1] = '\0';
+	if (len > 0)
+		assign(buf);
+	else
+		clear();
+	return *this;
 }
 
-u_string sz_replace_file_ext(const char* src, const char* ext)
+u_string u_string::sz_replace_file_ext(const char* src, const char* ext)
 {
-	LPCSTR split = strrchr(src, '.');
-	u64 split_sz = strlen(src); // r8
-	if (split)
+	if (!src)
 	{
-		split_sz = split - src;
-	}
-	else
-	{
-		split_sz = strlen(src);
+		clear();
+		return *this;
 	}
 
-	u_string result;
-	result.assign(src, split_sz);
+	const std::string_view sv(src);
+	const size_t dot_pos = sv.rfind('.');
+	const std::string_view stem = (dot_pos != std::string_view::npos) ? sv.substr(0, dot_pos) : sv;
 
-	u16 count = 0;
-	u_string ext_;
-	if (strlen(ext))
-	{
-		ext_.assign(ext, strlen(ext));
-		count = ext_.size();
-	}
-	result.append(ext_.c_str(), count);
-	return result;
+	assign(stem.data(), stem.size());
+	if (ext && *ext)
+		append(ext);
+	return *this;
 }
 
 u32 u_string::find_first_not_of(const char* delims, int delims_len)
 {
-	u_string::iterator it = begin();
-	for (; it < end(); it++)
-	{
-
-	}
-	char* buf = (char*)this->buf;
-	char* ptr = (char*)this->buf;
-	u32 v7 = 0;
-	char* v8 = &ptr[count];
-	if (v8 == buf)
+	if (!delims || delims_len <= 0)
 		return 0;
 
-	while (memchr(delims, *buf, delims_len))
-	{
-		++buf;
-		++v7;
-		if (v8 == buf)
-			return 0;
-	}
-	return *it;
+	const std::string_view delim_sv(delims, static_cast<size_t>(delims_len));
+	const size_t pos = inherited::find_first_not_of(delim_sv);
+	return (pos == inherited::npos) ? static_cast<u32>(size()) : static_cast<u32>(pos);
 }
 
 u_string u_string::trim()
 {
-	__int64 v1; // rbx
-	__int64 v3; // rax
-	__int64 first_not_of; // rbp
-	unsigned int last_not_of; // esi
-	const char* buf; // rdx
-	unsigned __int16 capacity; // r8
-	char* ptr; // rcx
-	unsigned int v9; // esi
-	unsigned int* v10; // rdx
-	u_memory* v12; // rax
-	u_string v14;
-	u_string v15; 
+	constexpr std::string_view whitespace = " \t\r\n";
+	const size_t first = inherited::find_first_not_of(whitespace);
+	if (first == inherited::npos)
+	{
+		clear();
+		return *this;
+	}
 
-	v1 = -1;
-	first_not_of = u_string::find_first_not_of(this, `u_string<32 > ::trim'::`2'::delims, v3);
-	last_not_of = u_string::find_last_not_of(
-		this,
-		`u_string<32 > ::trim'::`2'::delims,
-		`u_string<32 > ::trim'::`2'::delims_len);
-	if (this->capacity <= 0x20u)
-		buf = (const char*)this->buf;
-	else
-		buf = this->ptr;
-	capacity = 32;
-	*(_QWORD*)&v15.capacity = 32;
-	ptr = nullptr;
-	v15.ptr = nullptr;
-	do
-		++v1;
-	while (buf[v1]);
-	if ((_DWORD)v1)
-	{
-		u_string<32>::assign(&v15, buf, v1);
-		capacity = v15.capacity;
-		ptr = v15.ptr;
-	}
-	v14.ptr = nullptr;
-	*(_QWORD*)&v14.capacity = 32;
-	v9 = last_not_of - first_not_of;
-	if (v9)
-	{
-		v10 = v15.buf;
-		if (capacity > 0x20u)
-			v10 = (unsigned int*)ptr;
-		u_string<32>::assign(&v14, (const char*)v10 + first_not_of, v9);
-	}
-	u_string<32>::swap(&v14, this);
-	v14.ptr = nullptr;
-	*(_DWORD*)&v14.capacity = 32;
-	return this;
+	const size_t last = inherited::find_last_not_of(whitespace);
+	*this = u_string(substr(first, last - first + 1).c_str());
+	return *this;
 }

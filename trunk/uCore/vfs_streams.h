@@ -1,7 +1,13 @@
 #pragma once
 
+#include <fcntl.h>
+#include <sys/stat.h>
+
 namespace vfs
 {
+	void path_build_os(const char* path);
+
+	// Base non-owning memory stream reader with chunk navigation helpers.
 	class reader_base
 	{
 	protected:
@@ -11,24 +17,32 @@ namespace vfs
 		u32 __iterpos;
 	public:
 		reader_base();
-		reader_base(const u8* data, u32 size, u32 pos);
+		// Initializes stream over [data, data + size) starting at pos 0 with iterator boundary iterpos.
+		reader_base(const u8* data, u32 size, u32 iterpos);
 
 		void advance(int cnt);
+		// Advances past a line/CR/LF-terminated string and returns its character length.
 		u64 advance_term_string();
+		// Rewinds and locates a chunk by ID; returns payload size (0 if not found) and positions at payload.
 		u64 chunk_find(u32 ID);
 		const u8* current_pointer();
 		const u8* data();
+		// Returns remaining unread bytes in the stream.
 		u32 elapsed();
 		bool eof();
 		void init(const reader_base* from);
+		// Rebinds stream to [data, data + size) with explicit iterator end and read cursor.
 		void init(const u8* data, u32 size, u32 iterpos, u32 pos);
 		u32 length();
+		// Reads c raw bytes into p and advances the cursor.
 		void r(void* p, int c);
 		float r_angle16();
 		float r_angle8();
 		void r_dir(Fvector3* A);
 		float r_fp32();
+		// Reads a 16-bit quantized float mapped to [min, max].
 		float r_fp32_q16(float min, float max);
+		// Reads an 8-bit quantized float mapped to [min, max].
 		float r_fp32_q8(float min, float max);
 		void r_matrix(Fmatrix& M);
 		void r_matrix_43T(Fmatrix43& M);
@@ -36,9 +50,12 @@ namespace vfs
 		s32 r_s32();
 		s64 r_s64();
 		s8 r_s8();
+		// Reads a line-terminated string into a fixed-size buffer of tgt_sz bytes.
 		void r_string(char* dest, u32 tgt_sz);
 		void r_string(u_string& dest);
+		// Reads a null-terminated string into a fixed-size buffer of tgt_sz bytes.
 		void r_stringz(char* dest, u32 tgt_sz);
+		// Reads a null-terminated string into shared string storage using str_type.
 		void r_stringz(str_shared& dest, str_type type);
 		void r_stringz(u_string& dest);
 		u16 r_u16();
@@ -56,43 +73,58 @@ namespace vfs
 		void skip_stringz();
 		u32 tell();
 	};
+
+	// Chunk-aware memory stream reader exported across engine modules.
 	class UCORE_API ireader : public reader_base
 	{
 	public:
 		ireader();
+		// Constructs a sub-reader over [data, data + size) with iterator cursor iterpos.
 		ireader(const u8* data, u32 size, u32 iterpos);
 		ireader(const ireader* other);
 
+		// Searches from stream start for chunk ID and opens it into result (or allocates if null).
 		ireader* chunk_open(ireader* result, u32 ID);
+		// Opens chunk at cursor (asserting ID matches if non-zero) into result (or allocates if null) and advances past it.
 		ireader* chunk_open_at_current_position(ireader* result, u32 ID);
+		// Opens chunk at cursor (asserting ID matches if non-zero) into result and returns chunk size.
 		u32 chunk_open_at_current_position(u32 ID, ireader* result);
+		// Iterates sequential chunks starting from prev->__iterpos (or start if prev is null), writing chunk ID.
 		ireader* chunk_open_iterator(ireader* result, u32* ID, ireader* prev);
+		// Checks current position for chunk ID first, falling back to full scan; populates result on success.
 		bool chunk_open_try_current(u32 ID, ireader* result);
+		// Finds chunk ID and copies up to dest_size bytes into dest; returns false if missing or oversized.
 		bool chunk_read(u32 ID, void* dest, u32 dest_size);
+		// Validates chunk ID at cursor (if non-zero), skips its payload, and returns its size.
 		u64 chunk_skip_at_current_position(u32 ID);
+		// Tests if chunk ID exists in the stream and returns its payload size (0 if absent).
 		u64 chunk_test(u32 ID);
+		// Attempts to open chunk ID at cursor without asserting on mismatch; populates result on match.
 		ireader* chunk_try_open_at_current_position(ireader* result, u32 ID);
+		// Checks if chunk ID is at cursor; writes its payload size to *size on match without advancing past payload.
 		bool chunk_try_open_at_current_position(u32 ID, u32* size);
+		// Attempts to open chunk ID at cursor into result; restores cursor if header mismatches or overflows.
 		bool chunk_try_open_at_current_position(u32 ID, ireader* result);
 	};
 
+	// Dynamic growable memory buffer backing memory-based writers.
 	class istorage
 	{
 	protected:
-		u8** __data = 0;
-		u8* _data = 0;
-		u8* __pointer = 0;
+		u8** __data = nullptr;
+		u8* _data = nullptr;
+		u8* __pointer = nullptr;
 		int __mem_size = 0;
 		int __file_size = 0;
 	public:
+		// Computes 128-byte-aligned capacity >= req_mem_size by scaling cur_mem_size by mul/div.
 		u64 calc_mem_size(u32 cur_mem_size, u32 req_mem_size, const u32 mul, const u32 div)
 		{
-			u32 sz = cur_mem_size;
-			if (cur_mem_size < 0x80)
-				sz = 128;
-			for (; sz <= req_mem_size; sz = mul * sz / div)
-				;
-			return (sz + 127) & 0xFFFFFF80;
+			R_ASSERT(div > 0 && mul > div);
+			u64 sz = (cur_mem_size < 128u) ? 128ull : static_cast<u64>(cur_mem_size);
+			while (sz <= req_mem_size)
+				sz = (sz * mul) / div;
+			return (sz + 127ull) & ~127ull;
 		}
 		void clear()
 		{
@@ -110,13 +142,19 @@ namespace vfs
 		void freemem()
 		{
 			R_ASSERT(__data);
+			if (*__data)
+			{
+				memory()->xmem_realloc(reinterpret_cast<char*>(*__data), 0, 0, "storage_data_t::freemem");
+				*__data = nullptr;
+			}
 			__mem_size = 0;
+			__file_size = 0;
 			__pointer = nullptr;
-			// port memory macroses from xr?
-			memory()->xmem_realloc((char*)__data, 0, 0, "storage_data_t::freemem");
 		}
+		// Binds external buffer pointer slot and initial allocated/file size.
 		void init(u8** data, int size)
 		{
+			R_ASSERT(data);
 			__data = data;
 			__mem_size = size;
 			__pointer = *data;
@@ -124,68 +162,66 @@ namespace vfs
 		}
 		u8* pointer()
 		{
-			if (data())
-				return __pointer;
-			return 0;
+			return data() ? __pointer : nullptr;
 		}
+		// Ensures capacity for at least reserve_mem_size bytes; exact skips exponential growth.
 		void reserve(int reserve_mem_size, int exact, int allow_out_of_memory)
 		{
 			if (reserve_mem_size > __mem_size)
 				reserve_cold(reserve_mem_size, exact, allow_out_of_memory);
 		}
-		void reserve_cold(int reserve_mem_size,	const int exact, const int allow_out_of_memory)
+		// Reallocates the backing buffer (plus 16-byte guard) preserving cursor and existing bytes.
+		void reserve_cold(int reserve_mem_size, const int exact, const int allow_out_of_memory)
 		{
-			unsigned int mem_size; // r14d
-
 			R_ASSERT(__data);
-			char* v13;
+			R_ASSERT(reserve_mem_size >= 0);
+
+			const u32 old_pos = (*__data && __pointer) ? tell() : 0;
+			const u32 old_mem_size = (__mem_size > 0) ? static_cast<u32>(__mem_size) : 0;
+			const u32 required = static_cast<u32>(reserve_mem_size) + 16u;
+
+			u32 mem_size = 0;
+			char* new_buf = nullptr;
+
 			if (exact)
 			{
-				mem_size = reserve_mem_size + 16;
-				v13 = memory()->xmem_realloc(nullptr, (u32)(reserve_mem_size + 16), 0x80u, "storage");
-			}
-			u32 v10 = reserve_mem_size + 16;
-			if (__mem_size < 0x80)
-				__mem_size = 128;
-			for (; __mem_size <= v10; __mem_size = (3 * __mem_size) >> 1)
-				;
-			mem_size = (__mem_size + 127) & 0xFFFFFF80;
-			v13 = memory()->xmem_realloc(nullptr, mem_size, 0x80u, "storage");
-			if (!v13)
-			{
-				if (__mem_size < 0x80)
-					__mem_size = 128;
-				for (; __mem_size <= v10; __mem_size = 11 * __mem_size / 0xA)
-					;
-				mem_size = (__mem_size + 127) & 0xFFFFFF80;
-				v13 = memory()->xmem_realloc(nullptr, mem_size, 0x80u, "storage");
-				if (!v13)
-				{
-				LABEL_14:
-					mem_size = reserve_mem_size + 16;
-					v13 = memory()->xmem_realloc(nullptr, (u32)(reserve_mem_size + 16), 0x80u, "storage");
-				}
-			}
-			R_ASSERT(mem_size >= 16);
-			if (v13)
-			{
-				if (__data)
-				{
-					size_t v18 = __mem_size + 16;
-					memcpy(v13, __data, v18);
-					memory()->xmem_realloc((char*)__data, 0, 0, "storage_data_t::reserve_cold");
-				}
-				*__data = (u8*)v13;
+				mem_size = required;
+				new_buf = memory()->xmem_realloc(nullptr, mem_size, 0x80u, "storage");
 			}
 			else
 			{
+				mem_size = static_cast<u32>(calc_mem_size(old_mem_size, required, 3, 2));
+				new_buf = memory()->xmem_realloc(nullptr, mem_size, 0x80u, "storage");
+				if (!new_buf)
+				{
+					mem_size = static_cast<u32>(calc_mem_size(old_mem_size, required, 11, 10));
+					new_buf = memory()->xmem_realloc(nullptr, mem_size, 0x80u, "storage");
+					if (!new_buf)
+					{
+						mem_size = required;
+						new_buf = memory()->xmem_realloc(nullptr, mem_size, 0x80u, "storage");
+					}
+				}
+			}
+
+			R_ASSERT(mem_size >= 16u);
+			if (!new_buf)
+			{
 				if (allow_out_of_memory)
 					return;
-
 				debug::fatal("! out of memory");
 			}
-			__pointer = &data()[tell()];
-			__mem_size = mem_size - 16;
+
+			if (*__data)
+			{
+				const size_t copy_bytes = static_cast<size_t>(old_mem_size) + 16u;
+				memcpy(new_buf, *__data, copy_bytes);
+				memory()->xmem_realloc(reinterpret_cast<char*>(*__data), 0, 0, "storage_data_t::reserve_cold");
+			}
+
+			*__data = reinterpret_cast<u8*>(new_buf);
+			__pointer = *__data + old_pos;
+			__mem_size = static_cast<int>(mem_size - 16u);
 		}
 		void resize(int count)
 		{
@@ -194,16 +230,10 @@ namespace vfs
 			__file_size = count;
 			__pointer = data();
 		}
-		void seek(u32 pos)
-		{
-			__pointer = &data()[pos];
-		}
 		size_t size()
 		{
-			int v2 = tell();
-			if ((__file_size ^ (__file_size >> 31)) + (v2 ^ (v2 >> 31)) - (__file_size >> 31) - (v2 >> 31) == 0x7FFFFFFF)
-				debug::fail("_abs(x)+_abs(y) < s32(u32(u32(1)<<31) - u32(1))", "d:\\trunk\\src\\ucore\\libstdext.h", "_max", 299);
-			return v2 - ((v2 - __file_size) & (u32)((v2 - __file_size) >> 31));
+			const int pos = static_cast<int>(tell());
+			return static_cast<size_t>((pos > __file_size) ? pos : __file_size);
 		}
 
 		virtual bool valid()
@@ -212,44 +242,36 @@ namespace vfs
 		}
 		virtual void seek(u32 pos)
 		{
-			__pointer = &data()[pos];
+			R_ASSERT(data());
+			__pointer = data() + pos;
 		}
 		virtual u32 tell()
 		{
-			return (__pointer - data());
+			R_ASSERT(data() && __pointer >= data());
+			return static_cast<u32>(__pointer - data());
 		}
 		virtual void w(const char* ptr, u32 count)
 		{
-			if (count)
-			{
-				if (count > 16 && count + tell() > __mem_size)
-				{
-					_mm_prefetch(ptr, 2);
-					if (tell() + count > __mem_size)
-						reserve_cold(tell() + count, 0, 0);
-				}
-				u8* v8 = __pointer;
-				s64 v9 = ptr - (const char*)__pointer;
-				do
-				{
-					char v10 = (v8++)[v9];
-					*(v8 - 1) = v10;
-				} while (v8 != &__pointer[count]);
-				__pointer = &__pointer[count];
-				if (count <= 16)
-				{
-					if ((tell() + count) > __mem_size)
-						reserve_cold(tell() + count, 0, 0);
-				}
-			}
+			if (!count)
+				return;
+
+			R_ASSERT(ptr);
+			const u32 cur_pos = tell();
+			if (static_cast<u64>(cur_pos) + static_cast<u64>(count) > static_cast<u64>(__mem_size))
+				reserve_cold(static_cast<int>(cur_pos + count), 0, 0);
+
+			memcpy(__pointer, ptr, count);
+			__pointer += count;
 		}
+		// Ensures at least size + 16 bytes of backing capacity with exact allocation.
 		virtual void space(u32 size)
 		{
-			if (size + 16 > __mem_size)
-				reserve_cold(size + 16, 1, 0);
+			if (static_cast<int>(size + 16u) > __mem_size)
+				reserve_cold(static_cast<int>(size + 16u), 1, 0);
 		}
 	};
 
+	// Abstract chunked stream writer exported across engine modules.
 	class UCORE_API iwriter
 	{
 	protected:
@@ -258,6 +280,7 @@ namespace vfs
 	public:
 		void chunk_close();
 		void chunk_open(u32 type);
+		// Returns payload size of the currently open chunk, or 0 if none is open.
 		u32 chunk_size();
 		void chunk_write(u32 type, void* data, u32 size);
 		inline str_shared file_name() { return f_name; }
@@ -269,6 +292,7 @@ namespace vfs
 		virtual void w(const void* ptr, u64 count) = 0;
 		inline void w1(const void* ptr) { w(ptr, 1); }
 		inline void w12(const void* ptr) { w(ptr, 12); }
+		// Writes three 32-bit signed integers sequentially.
 		inline void w12_4(s32 v0, s32 v1, s32 v2)
 		{
 			w(&v0, sizeof(v0));
@@ -276,9 +300,10 @@ namespace vfs
 			w(&v2, sizeof(v2));
 		}
 		inline void w16(const void* ptr) { w(ptr, 16); }
+		// Writes four 32-bit signed integers sequentially.
 		inline void w12_4(s32 v0, s32 v1, s32 v2, s32 v3)
 		{
-			w(&v0, sizeof(v0)); 
+			w(&v0, sizeof(v0));
 			w(&v1, sizeof(v1));
 			w(&v2, sizeof(v2));
 			w(&v3, sizeof(v3));
@@ -287,32 +312,43 @@ namespace vfs
 		inline void w4(const void* ptr) { w(ptr, 4); }
 		inline void w4_4(s32 v) { w(&v, sizeof(v)); }
 		inline void w8(const void* ptr) { w(ptr, 8); }
-		inline void w8_4(s32 v0, s32 v1) 
-		{ 
+		// Writes two 32-bit signed integers sequentially.
+		inline void w8_4(s32 v0, s32 v1)
+		{
 			w(&v0, sizeof(v0));
 			w(&v1, sizeof(v1));
 		}
+		// Formats and writes up to 1023 characters to the stream.
 		inline void w_printf(const char* format, ...)
 		{
 			string1024 buf;
 			va_list va;
 			va_start(va, format);
-			vsprintf(buf, format, va);
-			w(buf, strlen(buf));
+			int len = vsnprintf(buf, sizeof(buf), format, va);
+			va_end(va);
+			if (len > 0)
+			{
+				const size_t clamped = (static_cast<size_t>(len) < sizeof(buf)) ? static_cast<size_t>(len) : (sizeof(buf) - 1);
+				w(buf, static_cast<u64>(clamped));
+			}
 		}
 
 		inline void w_angle16(float a) { w_fp32_q16(angle_normalize(a), 0, PI_MUL_2); }
 		inline void w_angle8(float a) { w_fp32_q8(angle_normalize(a), 0, PI_MUL_2); }
+		// Closes an 8-bit size-prefixed chunk started at the given stream position.
 		void w_chunk_close8(u32 position);
+		// Opens an 8-bit size-prefixed chunk and stores its header offset in position.
 		void w_chunk_open8(u32* position);
 		inline void w_dir(Fvector3 D) { w_u16(compression::compress::normal(D)); }
 		inline void w_fp32(float v) { w(&v, sizeof(v)); }
+		// Quantizes a float in [min, max] to 16 bits and writes it.
 		inline void w_fp32_q16(float a, float min, float max)
 		{
 			VERIFY2(a >= min && a <= max, make_string("incorrect values for quantize [%f] <= [%f] <= [%f]", min, a, max));
 			float q = (a - min) / (max - min);
 			w_u16(u16(iFloor(q * 65535.f + .5f)));
 		}
+		// Quantizes a float in [min, max] to 8 bits and writes it.
 		inline void w_fp32_q8(float a, float min, float max)
 		{
 			VERIFY2(a >= min && a <= max, make_string("incorrect values for quantize [%f] <= [%f] <= [%f]", min, a, max));
@@ -321,25 +357,36 @@ namespace vfs
 		}
 		inline void w_matrix(Fmatrix M) { w(&M, sizeof(M)); }
 		inline void w_matrix_43T(Fmatrix43 M) { w(&M, sizeof(M)); }
+		// Random-access write of count bytes at pos, then restores the previous cursor.
 		void w_racc(u32 pos, const void* p, u32 count);
-		
+
 		inline void w_s16(s16 v) { w(&v, sizeof(v)); }
 		inline void w_s32(s32 v) { w(&v, sizeof(v)); }
 		inline void w_s64(s64 v) { w(&v, sizeof(v)); }
 		inline void w_s8(s8 v) { w(&v, sizeof(v)); }
 
-		inline void w_string(const char* p) { w(p,strlen(p));w_u8(13);w_u8(10); }
-		void w_stringz(const char* p) { w(p,strlen(p)+1); }
-		void w_stringz(str_shared& p) { w(*p?*p:"",p.size());w_u8(0); }
-		void w_stringz(u_string& p) { w(p.c_str()?p.c_str():"",p.size());w_u8(0); }
+		inline void w_string(const char* p)
+		{
+			const char* s = p ? p : "";
+			w(s, strlen(s));
+			w_u8(13);
+			w_u8(10);
+		}
+		void w_stringz(const char* p)
+		{
+			const char* s = p ? p : "";
+			w(s, strlen(s) + 1);
+		}
+		void w_stringz(str_shared& p) { w(*p ? *p : "", p.size()); w_u8(0); }
+		void w_stringz(u_string& p) { w(p.c_str() ? p.c_str() : "", p.size()); w_u8(0); }
 
 		inline void w_u16(u16 v) { w(&v, sizeof(v)); }
 		inline void w_u32(u32 v) { w(&v, sizeof(v)); }
 		inline void w_u64(u64 v) { w(&v, sizeof(v)); }
 		inline void w_u8(u8 v) { w(&v, sizeof(v)); }
 
-		inline void w_vec2f(Fvector2 v) 
-		{ 
+		inline void w_vec2f(Fvector2 v)
+		{
 			w_fp32(v.x);
 			w_fp32(v.y);
 		}
@@ -350,26 +397,26 @@ namespace vfs
 		}
 
 		inline void w_vec3f(Fvector3 v)
-		{ 
+		{
 			w_fp32(v.x);
 			w_fp32(v.y);
 			w_fp32(v.z);
 		}
-		inline void w_vec3i(Ivector3 v) 
+		inline void w_vec3i(Ivector3 v)
 		{
 			w_s32(v.x);
 			w_s32(v.y);
 			w_s32(v.z);
 		}
 
-		inline void w_vec4f(Fvector4 v) 
+		inline void w_vec4f(Fvector4 v)
 		{
 			w_fp32(v.x);
 			w_fp32(v.y);
 			w_fp32(v.z);
 			w_fp32(v.w);
 		}
-		inline void w_vec4i(Ivector4 v) 
+		inline void w_vec4i(Ivector4 v)
 		{
 			w_s32(v.x);
 			w_s32(v.y);
@@ -377,6 +424,8 @@ namespace vfs
 			w_s32(v.w);
 		}
 	};
+
+	// Unbuffered OS file writer backed by a CRT file descriptor.
 	class file_writer : public iwriter
 	{
 	protected:
@@ -391,7 +440,7 @@ namespace vfs
 			{
 				f_name = name;
 				vfs::path_build_os(f_name.c_str());
-				hf = open(f_name.c_str(), 33537, 384);
+				hf = _open(f_name.c_str(), _O_WRONLY | _O_CREAT | _O_TRUNC | _O_BINARY, _S_IREAD | _S_IWRITE);
 			}
 		}
 		virtual ~file_writer()
@@ -402,29 +451,30 @@ namespace vfs
 			//if (vfs::path_notifier::_instance)
 			//	vfs::path_notifier::exclude_end(vfs::path_notifier::_instance, &this->_excluder._file);
 		}
-		virtual void seek(u32 pos)
+		virtual void seek(u32 pos) override
 		{
 			R_ASSERT(valid());
-			lseek(hf, pos, 0);
+			_lseek(hf, static_cast<long>(pos), SEEK_SET);
 		}
-		virtual u32 tell()
+		virtual u32 tell() override
 		{
 			R_ASSERT(valid());
-			return ::tell(hf);
+			return static_cast<u32>(_tell(hf));
 		}
-		virtual bool valid()
+		virtual bool valid() override
 		{
 			return hf > 0;
 		}
-		virtual void w(const void* _ptr, u32 count)
+		virtual void w(const void* _ptr, u64 count) override
 		{
 			R_ASSERT(hf > 0);
 			if (count)
 			{
 				R_ASSERT(_ptr);
+				R_ASSERT(count <= UINT_MAX);
 
-				int res = write(hf, _ptr, count);
-				R_ASSERT2(res==int(count), "Can't write mem block to file. Disk maybe full.");
+				int res = _write(hf, _ptr, static_cast<unsigned int>(count));
+				R_ASSERT2(res == static_cast<int>(count), "Can't write mem block to file. Disk maybe full.");
 			}
 		}
 	};

@@ -65,30 +65,26 @@ void u_platform::initialize_end()
 	urandom::game::seed(timeGetTime());
 
 	cycles.per_second -= cycles.overhead;
-	u64 per_second = cycles.per_second;
+	const u64 per_second = cycles.per_second;
 	cycles.per_milisec = per_second / 1000;
 	cycles.per_microsec = per_second / 1000 / 1000;
 
-	if (per_second < 0)
-		per_second = -per_second;
+	const double per_sec_d = static_cast<double>(per_second);
+	cycles.to_seconds = static_cast<float>(1.0 / per_sec_d);
+	cycles.to_milisec = static_cast<float>(1000.0 / per_sec_d);
+	cycles.to_microsec = static_cast<float>(cycles.to_seconds * 1000000.0);
 
-	cycles.to_seconds = 1.0 / per_second;
-	cycles.to_milisec = 1.0 / per_second * 1000.0;
-	cycles.to_microsec = cycles.to_seconds * 1000000.0;
-
-	u64 qwTimeFreq;
-	QueryPerformanceFrequency((PLARGE_INTEGER)&qwTimeFreq);
+	LARGE_INTEGER qwTimeFreq{};
+	QueryPerformanceFrequency(&qwTimeFreq);
 	qpc.overhead = 0;
-	qpc.per_second = qwTimeFreq;
-	qpc.per_milisec = qwTimeFreq / 1000;
-	qpc.per_microsec = qwTimeFreq / 1000000;
-	if (qwTimeFreq < 0)
-		qwTimeFreq = -qwTimeFreq;
+	qpc.per_second = static_cast<u64>(qwTimeFreq.QuadPart);
+	qpc.per_milisec = qpc.per_second / 1000;
+	qpc.per_microsec = qpc.per_second / 1000000;
 
-	qpc.to_seconds = 1.0 / qwTimeFreq;
-
-	qpc.to_milisec = qpc.to_seconds * 1000.0;
-	qpc.to_microsec = qpc.to_seconds * 1000000.0;
+	const double qpc_freq_d = static_cast<double>(qpc.per_second);
+	qpc.to_seconds = static_cast<float>(1.0 / qpc_freq_d);
+	qpc.to_milisec = static_cast<float>(qpc.to_seconds * 1000.0);
+	qpc.to_microsec = static_cast<float>(qpc.to_seconds * 1000000.0);
 	fpu_set24r();
 }
 

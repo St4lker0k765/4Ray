@@ -9,6 +9,7 @@ BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD ul_reason_for_call, LPVOID lpvRese
         case DLL_THREAD_DETACH:
         {
             memory()->thread_detach();
+            break;
         }
 	    case DLL_PROCESS_ATTACH:
         {
@@ -38,6 +39,7 @@ u_core::u_core()
 }
 
 void log_flush(str_shared* result);
+extern u32 init_counter;
 
 void u_core::_destroy(UINT res)
 {
@@ -94,12 +96,14 @@ void u_core::_initialize(LPCSTR _application_name, LPCSTR _data_path, bool no_lo
         CoInitializeEx(NULL, COINIT_MULTITHREADED);
         threading::_initialize_cpu_thread();
 
-        string256 tmp;
-        GetUserNameA(tmp, (LPDWORD)sizeof(tmp));
+        string256 tmp{};
+        DWORD tmp_sz = sizeof(tmp);
+        GetUserNameA(tmp, &tmp_sz);
         _strlwr_s(tmp, sizeof(tmp));
         user_name.assign(tmp, strlen(tmp));
 
-        GetComputerNameA(tmp, (LPDWORD)sizeof(tmp));
+        tmp_sz = sizeof(tmp);
+        GetComputerNameA(tmp, &tmp_sz);
         _strlwr_s(tmp, sizeof(tmp));
         comp_name.assign(tmp, strlen(tmp));
 
@@ -199,3 +203,5 @@ bool u_core::build_2033()
 }
 
 UCORE_API u_core core;
+UCORE_API str_shared g_levelname;
+volatile int urandom::simple::holdrand = 0;

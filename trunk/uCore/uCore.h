@@ -1,3 +1,8 @@
+#pragma once
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <Windows.h>
 #include <windowsx.h>
 #include <float.h>
@@ -7,12 +12,7 @@
 #include <limits>
 #include <typeinfo>
 #include <memory>
-#include "fastdelegate.h"
-#include "libtypes.h"
-#include "libflags.h"
-#include "threading.h"
-#include "gtl/intrusive_ptr.h"
-#include "libtimer.h"
+#include <io.h>
 
 #ifdef UCORE_EXPORTS
 #define UCORE_API __declspec(dllexport)
@@ -20,9 +20,18 @@
 #define UCORE_API __declspec(dllimport)
 #endif
 
+#include "fastdelegate.h"
+#include "libtypes.h"
+#include "libflags.h"
+#include "ext_std.h"
+#include "threading.h"
 #include "debug.h"
-#include "archive.h"
-#include "archive_stable.h"
+#include "u_taskpool.h"
+#include "gtl/intrusive_ptr.h"
+#include "libtimer.h"
+
+#include "ext_stl.h"
+#include "u_string.h"
 #include "libstr.h"
 #include "libmath.h"
 #include "librandom.h"
@@ -31,24 +40,22 @@
 #include "libvec4.h"
 #include "libmatrix.h"
 #include "libmatrix43.h"
-#include "ext_std.h"
-#include "ext_stl.h"
-#include "u_string.h"
 #include "libmmgr_shared.h"
-#include <io.h>
-#include "vfs.h"
-#include "log.h"
-#include "libplatform.h"
 #include "libmmgr.h"
 #include "u_compressor.h"
+#include "vfs.h"
+#include "archive.h"
+#include "archive_stable.h"
+#include "log.h"
+#include "libplatform.h"
 
-UCORE_API str_shared g_levelname;
+extern UCORE_API str_shared g_levelname;
 
 #define BUILD_ID_2033 "2033"
 #define BUILD_ID_2034 "2034"
 #define BUILD_ID_33_34 "33_34"
 
-class UCORE_API u_core 
+class UCORE_API u_core
 {
 protected:
 	u_string content_root;

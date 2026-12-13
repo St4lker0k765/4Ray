@@ -1,7 +1,9 @@
 #pragma once
-#include <math.h>
 
-namespace urandom 
+#include <algorithm>
+#include <cmath>
+
+namespace urandom
 {
 	class simple
 	{
@@ -10,74 +12,69 @@ namespace urandom
 	public:
 		inline static float f()
 		{
-			volatile int rand = 214013L * holdrand + 2531011L;
+			const int rand = 214013L * holdrand + 2531011L;
 			holdrand = rand;
-			return (float)((rand >> 16) & 0x7FFF)/max_f();
+			return static_cast<float>((rand >> 16) & 0x7FFF) / max_f();
 		}
+
 		inline static u64 i()
 		{
-			volatile int rand = 214013L * holdrand + 2531011L;
+			const int rand = 214013L * holdrand + 2531011L;
 			holdrand = rand;
-			return (rand >> 16) & 0x7FFF;
+			return static_cast<u64>((rand >> 16) & 0x7FFF);
 		}
-		inline static float max_f()
-		{
-			return 32767.0f;
-		}
-		inline static void seed(volatile int val)
-		{
-			holdrand = val;
-		}
-		simple(volatile int _seed)
-		{
-			holdrand = _seed;
-		}
+
+		inline static float max_f() { return 32767.0f; }
+		inline static void seed(volatile int val) { holdrand = val; }
+		simple(volatile int _seed) { holdrand = _seed; }
 	};
+
 	class normal : public simple
 	{
+	public:
 		inline static float f(float max)
 		{
 			return simple::f() * max;
 		}
+
 		inline static float f(float min, float max)
 		{
-			return (float)(simple::f() * (float)(max - min)) + min;
+			return simple::f() * (max - min) + min;
 		}
+
+		// Generates a Box-Muller normal sample with rejection radius >= min_r2.
 		inline static float f_norm(const float sigma, float min_r2)
 		{
-			double v4; // fp30
-			double v6; // fp31
-
+			double v1 = 0.0;
+			double r2 = 0.0;
 			do
 			{
-				do
-				{
-					holdrand = 214013L * holdrand + 2531011L;
-					__int64 v3 = holdrand;
-					v3 = (holdrand >> 16) & 0x7FFF;
-					holdrand = 214013L * holdrand + 2531011L;
-					v3 = (holdrand >> 16) & 0x7FFF;
-					v4 = (((v3 + 4) * 0.000061037019) - 1.0);
-					double v5 = ((v3 * 0.000061037019) - 1.0);
-					v6 = v5 * v5 + (v4 * v4);
-				} while (v6 <= 0.60644531);
-			} while (v6 > 1.0);
-			double v9 = sqrtf((((log(min_r2) / v6) * -2.0) * v4) * 0.5);
-			return *((float*)&v9 + 1);
+				const double u1 = simple::f() * 2.0 - 1.0;
+				const double u2 = simple::f() * 2.0 - 1.0;
+				v1 = u1;
+				r2 = u1 * u1 + u2 * u2;
+			} while (r2 <= static_cast<double>(min_r2) || r2 > 1.0);
+
+			const double scale = std::sqrt(-2.0 * std::log(r2) / r2);
+			return static_cast<float>(v1 * scale * static_cast<double>(sigma));
 		}
+
 		inline static float f()
 		{
-			return fmaxf(fminf(f_norm(0.5f, 0.60644531f) + 0.5, 1.0), 0.0);
+			return std::clamp(f_norm(0.5f, 0.60644531f) + 0.5f, 0.0f, 1.0f);
 		}
+
 		inline static float fs(float range)
 		{
 			return f(-range, range);
 		}
+
 		inline static float fs(float range, float offs)
 		{
-			return offs+fs(range);
+			return offs + fs(range);
 		}
 	};
+
 	class UCORE_API game : public simple {};
 	class UCORE_API primary : public simple {};
 }

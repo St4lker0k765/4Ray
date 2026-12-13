@@ -3,6 +3,8 @@
 void slog(const char* s);
 void rlog(const char* format, ...);
 
+typedef void (*LogCallback)(LPCSTR string);
+
 class logger : public threading::mutex
 {
 protected:
@@ -16,8 +18,6 @@ public:
 	void add(const char* split);
 	void flush_to_hdd();
 };
-
-typedef void	(*LogCallback)	(LPCSTR string);
 
 extern logger* Log;
 extern UCORE_API string_path log_fname;

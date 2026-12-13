@@ -4,15 +4,15 @@
 UCORE_API	str_container* g_string_container = nullptr;
 UCORE_API smem_container* g_shared_memory_container = nullptr;
 
-str_container::str_container()
+str_container::str_container() : threading::mutex("memory::shared::string")
 {
-	threading::mutex::mutex("memory::shared::string");
 	buckets.clear();
 	gc_bucket = 0;
 	gc_iterator = 0;
 	amount = 1;
 
-	zero_len_str = new str_value();
+	zero_len_str = static_cast<str_value*>(calloc(1, sizeof(str_value) + 1));
+	R_ASSERT(zero_len_str);
 	zero_len_str->next = nullptr;
 	zero_len_str->length = 0;
 	zero_len_str->str_type = default_string;
@@ -20,9 +20,8 @@ str_container::str_container()
 	zero_len_str->value[0] = 0;
 }
 
-str_container::str_container(const str_container* other)
+str_container::str_container(const str_container* other) : threading::mutex("memory::shared::string")
 {
-	threading::mutex::mutex("memory::shared::string");
 
 	_os = other->_os;
 	buckets = other->buckets;
@@ -74,7 +73,7 @@ str_value* str_container::do_dock(str_c value, u32 s_len, str_type s_type)
 		if (sv->str_type != temp->str_type)
 			continue;
 
-		if (!memcmp(temp->value, value, s_len))
+		if (memcmp(temp->value, value, s_len) != 0)
 			continue;
 
 		result = temp;
@@ -154,9 +153,10 @@ void str_container::dump()
 {
 	FILE* F = fopen("u:\\strings.txt", "wt");
 	lock();
-	for (int v3 = 0; v3 < buckets.size(); v3++)
+	for (u32 i = 0; i < buckets.size(); ++i)
 	{
-		fprintf(F, "%s\n", buckets[v3].value);
+		if (buckets[i])
+			fprintf(F, "%s\n", buckets[i]->value);
 	}
 	fclose(F);
 	unlock();
@@ -220,9 +220,8 @@ void str_container::gc_step()
     }*/
 }
 
-smem_container::smem_container()
+smem_container::smem_container() : threading::mutex("memory::shared::block")
 {
-	threading::mutex::mutex("memory::shared::block");
 	buckets.clear();
 }
 

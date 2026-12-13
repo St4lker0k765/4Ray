@@ -2,6 +2,10 @@
 #include "gtl/intrusive_ptr.h"
 #include "archive_impl.h"
 class archive;
+class archive_stable;
+struct u_quadra;
+struct u_identifier;
+namespace choose { struct pattern; struct item; struct fill_data; }
 typedef archive_array_base<archive> ArchiveArrBase;
 typedef archive_array_impl<archive> ArchiveArrImpl;
 
@@ -22,7 +26,6 @@ public:
 	virtual bool writing() = 0;
 	virtual bool is_empty() = 0;
 	virtual bool is_text() = 0;
-	virtual bool enum_sections(bool sections_only, bool lowercase) = 0;
 	virtual bool enum_sections(bool sections_only, bool lowercase) = 0;
 	virtual void delete_section(const char* key) = 0;
 	virtual void skip_section(u64 fl, const char* key) = 0;
@@ -180,3 +183,45 @@ public:
 	virtual const char* archive_id() = 0;
 	virtual u_archive* dcast_u_archive() = 0;
 };
+
+namespace archive_def_helpers
+{
+	inline ArchiveArrImplPtr w_array_t(
+		u64 fl,
+		const ARCHIVE_PTR array_arch,
+		u32 size,
+		const char* value_key_format,
+		const char* value_caption_format,
+		const fastdelegate::FastDelegate2<u32, u32, void>*,
+		const fastdelegate::FastDelegate2<u32, u32, void>*)
+	{
+		R_ASSERT(array_arch);
+		ArchiveArrImpl* array = u_new<archive_array_impl<archive>>();
+		array->construct(array_arch, fl);
+
+		if (!array_arch->writing())
+			size = array_arch->r_u32(fl, "count");
+		else
+			array_arch->w_u32(fl, "count", nullptr, size, 0, u32(-1), 0);
+
+		array->_count = size;
+		array->_key_format = value_key_format;
+		array->_caption_format = value_caption_format;
+		return array;
+	}
+
+	inline ArchiveArrImplPtr w_array_t(
+		archive* self,
+		u64 fl,
+		const char* key,
+		const char* caption,
+		u32 size,
+		const char* value_key_format,
+		const char* value_caption_format,
+		const fastdelegate::FastDelegate2<u32, u32, void>* _1,
+		const fastdelegate::FastDelegate2<u32, u32, void>* _2)
+	{
+		ARCHIVE_PTR array_arch = self->w_section_s(fl, key, caption);
+		return w_array_t(fl, array_arch, size, value_key_format, value_caption_format, _1, _2);
+	}
+}

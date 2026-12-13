@@ -1,1075 +1,678 @@
+#include "stdafx.h"
 #include "libvector.hpp"
-/*
-* ToDo:
-* Rewrite functions from unsafe c style to C++ safe style
-* Rewrite all legacy, make it more readable
-* Replace this single file into many files
-* Re-check and re-write (if needed) all hard mathematical & SSE-using functions
-*/
 
-float deg2rad(float val) {
-	return val * std::numbers::pi_v<float> / static_cast<float>(180.0);
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <numbers>
+
+namespace
+{
+	inline __m128 mask_xyz_only()
+	{
+		return _mm_castsi128_ps(_mm_setr_epi32(-1, -1, -1, 0));
+	}
+
+	inline __m128 mask_sign_all()
+	{
+		return _mm_castsi128_ps(_mm_set1_epi32(static_cast<int>(0x80000000u)));
+	}
+
+	inline __m128 mask_sign_xyz()
+	{
+		return _mm_castsi128_ps(_mm_setr_epi32(
+			static_cast<int>(0x80000000u),
+			static_cast<int>(0x80000000u),
+			static_cast<int>(0x80000000u),
+			0));
+	}
+
+	inline __m128 mask_abs_all()
+	{
+		return _mm_castsi128_ps(_mm_set1_epi32(0x7FFFFFFF));
+	}
+
+	inline float dot3_sse(__m128 a, __m128 b)
+	{
+		const __m128 mul = _mm_mul_ps(a, b);
+		const __m128 y = _mm_shuffle_ps(mul, mul, _MM_SHUFFLE(1, 1, 1, 1));
+		const __m128 z = _mm_shuffle_ps(mul, mul, _MM_SHUFFLE(2, 2, 2, 2));
+		return _mm_cvtss_f32(_mm_add_ss(mul, _mm_add_ss(y, z)));
+	}
+
+	inline float dot4_sse(__m128 a, __m128 b)
+	{
+		const __m128 mul = _mm_mul_ps(a, b);
+		const __m128 sum = _mm_add_ps(_mm_movehl_ps(mul, mul), mul);
+		return _mm_cvtss_f32(_mm_add_ss(sum, _mm_shuffle_ps(sum, sum, 1)));
+	}
+
+	inline float rsqrt_nr1(float len_sq)
+	{
+		const float inv = 1.0f / std::sqrt(len_sq);
+		return inv * (3.0f - len_sq * inv * inv) * 0.5f;
+	}
+
+	inline float next_rand_unit(urandom::simple* R)
+	{
+		return R ? R->f() : urandom::simple::f();
+	}
 }
-float rad2deg(float val) {
-	return val * (180.0 / std::numbers::pi);
+
+char* implement::p_memmove(char* dst0, char* src0, unsigned int length)
+{
+	if (length > 0)
+		std::memmove(dst0, src0, static_cast<size_t>(length));
+	return dst0;
 }
 
-class implement {
-	float deg2rad(float val) {
-		return val * std::numbers::pi_v<float> / static_cast<float>(180.0);
-	}
-	float rad2deg(float val) {
-		return val * (180.0 / std::numbers::pi);
-	}
-	char* p_memmove(char* dst0, char* src0, unsigned int length)
-	{
-		unsigned int v3; // r10d
-		char* v5; // r9
-		int v6; // ecx
-		char v7; // al
-		unsigned __int64 j; // r8
-		__int64 v9; // rax
-		int v10; // ecx
-		char* v11; // rdx
-		char v12; // al
-		char* v14; // rcx
-		char* v15; // r8
-		int v16; // edx
-		char v17; // al
-		unsigned __int64 i; // r9
-		__int64 v19; // rax
-		int v20; // edx
-		char v21; // al
+_vector::_vector()
+{
+	m = _mm_setzero_ps();
+}
 
-		v3 = length;
-		v5 = dst0;
-		if (dst0 >= src0)
-		{
-			v14 = &src0[length];
-			v15 = &dst0[length];
-			if ((((unsigned __int8)src0 | (unsigned __int8)dst0) & 7) != 0)
-			{
-				if ((((unsigned __int8)src0 ^ (unsigned __int8)dst0) & 7) != 0 || v3 <= 8)
-					v16 = v3;
-				else
-					v16 = (unsigned __int8)src0 & 7;
-				v3 -= v16;
-				do
-				{
-					v17 = *--v14;
-					*--v15 = v17;
-					--v16;
-				} while (v16);
-			}
-			for (i = (unsigned __int64)v3 >> 3; (unsigned long)i; LODWORD(i) = i - 1)
-			{
-				v19 = *((unsigned long long*)v14 - 1);
-				v14 -= 8;
-				v15 -= 8;
-				*(unsigned long long*)v15 = v19;
-			}
-			v20 = v3 & 7;
-			if ((v3 & 7) != 0)
-			{
-				do
-				{
-					v21 = *--v14;
-					*--v15 = v21;
-					--v20;
-				} while (v20);
-			}
-			return dst0;
-		}
-		if ((((unsigned __int8)src0 | (unsigned __int8)dst0) & 7) != 0)
-		{
-			if ((((unsigned __int8)src0 ^ (unsigned __int8)dst0) & 7) != 0 || length < 8)
-				v6 = length;
-			else
-				v6 = 8 - ((unsigned __int8)src0 & 7);
-			v3 = length - v6;
-			do
-			{
-				v7 = *src0;
-				++v5;
-				++src0;
-				*(v5 - 1) = v7;
-				--v6;
-			} while (v6);
-		}
-		for (j = (unsigned __int64)v3 >> 3; (unsigned long)j; LODWORD(j) = j - 1)
-		{
-			v9 = *(unsigned long long*)src0;
-			v5 += 8;
-			src0 += 8;
-			*((unsigned long long*)v5 - 1) = v9;
-		}
-		v10 = v3 & 7;
-		if ((v3 & 7) == 0)
-			return dst0;
-		v11 = (char*)(src0 - v5);
-		do
-		{
-			v12 = (v5++)[(unsigned long long)v11];
-			*(v5 - 1) = v12;
-			--v10;
-		} while (v10);
-		return dst0;
+_vector::_vector(float _x, float _y, float _z, float _w)
+{
+	m = _mm_setr_ps(_x, _y, _z, _w);
+}
+
+_vector::_vector(const _vector* v)
+{
+	R_ASSERT(v);
+	m = v->m;
+}
+
+_vector::_vector(_vector* v)
+{
+	R_ASSERT(v);
+	m = v->m;
+}
+
+_vector::_vector(const _vec3<float>* v)
+{
+	R_ASSERT(v);
+	m = _mm_setr_ps(v->x, v->y, v->z, std::numeric_limits<float>::quiet_NaN());
+}
+
+_vector* _vector::operator=(const _vector* v)
+{
+	R_ASSERT(v);
+	m = v->m;
+	return this;
+}
+
+_vector* _vector::set(float _x, float _y, float _z, float _w)
+{
+	m = _mm_setr_ps(_x, _y, _z, _w);
+	return this;
+}
+
+_vector* _vector::set(const _vector* v)
+{
+	R_ASSERT(v);
+	m = v->m;
+	return this;
+}
+
+_vector* _vector::set(_vector* v)
+{
+	R_ASSERT(v);
+	m = v->m;
+	return this;
+}
+
+_vector* _vector::set(const _vec3<float>* vec)
+{
+	R_ASSERT(vec);
+	m = _mm_setr_ps(vec->x, vec->y, vec->z, std::numeric_limits<float>::quiet_NaN());
+	return this;
+}
+
+_vector* _vector::set(const _vec4<float>* v)
+{
+	R_ASSERT(v);
+	m = _mm_setr_ps(v->x, v->y, v->z, v->w);
+	return this;
+}
+
+_vector* _vector::set3fw(const _vec3<float>* v, double _w)
+{
+	R_ASSERT(v);
+	m = _mm_setr_ps(v->x, v->y, v->z, static_cast<float>(_w));
+	return this;
+}
+
+_vector* _vector::set_w0()
+{
+	m = _mm_and_ps(m, mask_xyz_only());
+	return this;
+}
+
+_vector* _vector::set_w1()
+{
+	m = _mm_setr_ps(x, y, z, 1.0f);
+	return this;
+}
+
+_vector* _vector::set_zero()
+{
+	m = _mm_setzero_ps();
+	return this;
+}
+
+_vector* _vector::set_all(float s)
+{
+	m = _mm_set1_ps(s);
+	return this;
+}
+
+_vector* _vector::set_angle_y(float yaw)
+{
+	y = 0.0f;
+	x = std::sin(yaw);
+	z = std::cos(yaw);
+	return this;
+}
+
+_vector* _vector::set_angles_xy(float _x, float _y)
+{
+	const float sin_pitch = std::sin(_x);
+	const float cos_pitch = std::cos(_x);
+	const float sin_yaw = std::sin(_y);
+	const float cos_yaw = std::cos(_y);
+
+	x = sin_yaw * cos_pitch;
+	y = -sin_pitch;
+	z = cos_yaw * cos_pitch;
+	return this;
+}
+
+_vector* _vector::vec3()
+{
+	return this;
+}
+
+_vector* _vector::vec4()
+{
+	return this;
+}
+
+_vector* _vector::add(const _vector* v)
+{
+	m = _mm_add_ps(m, v->m);
+	return this;
+}
+
+_vector* _vector::add(const _vector* a, const _vector* v)
+{
+	m = _mm_add_ps(a->m, v->m);
+	return this;
+}
+
+_vector* _vector::sub(const _vector* v)
+{
+	m = _mm_sub_ps(m, v->m);
+	return this;
+}
+
+_vector* _vector::sub(const _vector* a, const _vector* v)
+{
+	m = _mm_sub_ps(a->m, v->m);
+	return this;
+}
+
+_vector* _vector::mul(float s)
+{
+	m = _mm_mul_ps(_mm_set1_ps(s), m);
+	return this;
+}
+
+_vector* _vector::mul(const _vector* v)
+{
+	m = _mm_mul_ps(m, v->m);
+	return this;
+}
+
+_vector* _vector::mul(const _vector* a, float s)
+{
+	m = _mm_mul_ps(_mm_set1_ps(s), a->m);
+	return this;
+}
+
+_vector* _vector::mul(const _vector* a, const _vector* v)
+{
+	m = _mm_mul_ps(a->m, v->m);
+	return this;
+}
+
+_vector* _vector::div(float s)
+{
+	m = _mm_div_ps(m, _mm_set1_ps(s));
+	return this;
+}
+
+_vector* _vector::div(const _vector* v)
+{
+	m = _mm_div_ps(m, v->m);
+	return this;
+}
+
+_vector* _vector::mad(const _vector* d, float s)
+{
+	m = _mm_add_ps(_mm_mul_ps(_mm_set1_ps(s), d->m), m);
+	return this;
+}
+
+_vector* _vector::mad(const _vector* p, const _vector* d, float s)
+{
+	m = _mm_add_ps(_mm_mul_ps(_mm_set1_ps(s), d->m), p->m);
+	return this;
+}
+
+_vector* _vector::lerp(const _vector* p1, const _vector* p2, float t)
+{
+	m = _mm_add_ps(_mm_mul_ps(_mm_sub_ps(p2->m, p1->m), _mm_set1_ps(t)), p1->m);
+	return this;
+}
+
+_vector* _vector::abs()
+{
+	m = _mm_and_ps(m, mask_abs_all());
+	return this;
+}
+
+_vector* _vector::negate()
+{
+	m = _mm_xor_ps(m, mask_sign_all());
+	return this;
+}
+
+_vector* _vector::negate3()
+{
+	m = _mm_xor_ps(m, mask_sign_xyz());
+	return this;
+}
+
+_vector* _vector::negate3(const _vector* a)
+{
+	m = _mm_xor_ps(a->m, mask_sign_xyz());
+	return this;
+}
+
+_vector* _vector::max(const _vector* v)
+{
+	m = _mm_max_ps(m, v->m);
+	return this;
+}
+
+_vector* _vector::max(const _vector* v1, const _vector* v2)
+{
+	m = _mm_max_ps(v1->m, v2->m);
+	return this;
+}
+
+_vector* _vector::max_1(const _vector* v1, const _vector* v2)
+{
+	*this = *v1;
+	x = std::max(v1->x, v2->x);
+	return this;
+}
+
+_vector* _vector::min(const _vector* v)
+{
+	m = _mm_min_ps(m, v->m);
+	return this;
+}
+
+_vector* _vector::min(const _vector* v1, const _vector* v2)
+{
+	m = _mm_min_ps(v1->m, v2->m);
+	return this;
+}
+
+_vector* _vector::min_1(const _vector* v1, const _vector* v2)
+{
+	*this = *v1;
+	x = std::min(v1->x, v2->x);
+	return this;
+}
+
+_vector* _vector::splat_x(const _vector* v)
+{
+	m = _mm_shuffle_ps(v->m, v->m, _MM_SHUFFLE(0, 0, 0, 0));
+	return this;
+}
+
+_vector* _vector::splat_y(const _vector* v)
+{
+	m = _mm_shuffle_ps(v->m, v->m, _MM_SHUFFLE(1, 1, 1, 1));
+	return this;
+}
+
+_vector* _vector::splat_z(const _vector* v)
+{
+	m = _mm_shuffle_ps(v->m, v->m, _MM_SHUFFLE(2, 2, 2, 2));
+	return this;
+}
+
+float _vector::dp2(const _vector* v, const _vector* d)
+{
+	const __m128 mul = _mm_mul_ps(v->m, d->m);
+	return _mm_cvtss_f32(_mm_add_ss(mul, _mm_shuffle_ps(mul, mul, _MM_SHUFFLE(1, 1, 1, 1))));
+}
+
+float _vector::dp3(const _vector* v)
+{
+	return dot3_sse(m, v->m);
+}
+
+float _vector::dp3(const _vector* v, const _vector* d)
+{
+	return dot3_sse(v->m, d->m);
+}
+
+float _vector::dp4(const _vector* v, const _vector* d)
+{
+	return dot4_sse(v->m, d->m);
+}
+
+float _vector::len2sq()
+{
+	return dp2(this, this);
+}
+
+float _vector::len2_xz()
+{
+	return std::sqrt(len2sq_xz());
+}
+
+float _vector::len2sq_xz()
+{
+	const __m128 sq = _mm_mul_ps(m, m);
+	return _mm_cvtss_f32(_mm_add_ss(sq, _mm_shuffle_ps(sq, sq, _MM_SHUFFLE(2, 2, 2, 2))));
+}
+
+float _vector::len3()
+{
+	return std::sqrt(len3sq());
+}
+
+float _vector::len3sq()
+{
+	return dot3_sse(m, m);
+}
+
+float _vector::len4sq()
+{
+	return dot4_sse(m, m);
+}
+
+float _vector::distance2sq(const _vector* v)
+{
+	const __m128 diff = _mm_sub_ps(m, v->m);
+	const __m128 sq = _mm_mul_ps(diff, diff);
+	return _mm_cvtss_f32(_mm_add_ss(sq, _mm_shuffle_ps(sq, sq, _MM_SHUFFLE(1, 1, 1, 1))));
+}
+
+float _vector::distance2_xz(const _vector* v)
+{
+	return std::sqrt(distance2sq_xz(v));
+}
+
+float _vector::distance2sq_xz(const _vector* v)
+{
+	_vector diff;
+	diff.m = _mm_sub_ps(m, v->m);
+	diff.y = 0.0f;
+	return dot3_sse(diff.m, diff.m);
+}
+
+float _vector::distance3(const _vector* v)
+{
+	return std::sqrt(distance3sq(v));
+}
+
+float _vector::distance3sq(const _vector* v)
+{
+	const __m128 diff = _mm_sub_ps(m, v->m);
+	return dot3_sse(diff, diff);
+}
+
+_vector* _vector::cross3(const _vector* v0, const _vector* v1)
+{
+	R_ASSERT(v0 != this && v1 != this);
+	m = _mm_sub_ps(
+		_mm_mul_ps(_mm_shuffle_ps(v0->m, v0->m, 201), _mm_shuffle_ps(v1->m, v1->m, 210)),
+		_mm_mul_ps(_mm_shuffle_ps(v0->m, v0->m, 210), _mm_shuffle_ps(v1->m, v1->m, 201)));
+	return this;
+}
+
+_vector* _vector::reflect3(const _vector* dir, const _vector* norm)
+{
+	const float neg_two_dot = -2.0f * dot3_sse(norm->m, dir->m);
+	m = _mm_add_ps(_mm_mul_ps(_mm_set1_ps(neg_two_dot), norm->m), dir->m);
+	return this;
+}
+
+_vector* _vector::nrm3()
+{
+	const float inv_len = rsqrt_nr1(dot3_sse(m, m));
+	m = _mm_mul_ps(_mm_set1_ps(inv_len), m);
+	return this;
+}
+
+_vector* _vector::nrm3(const _vector* v)
+{
+	const float inv_len = rsqrt_nr1(dot3_sse(v->m, v->m));
+	m = _mm_mul_ps(_mm_set1_ps(inv_len), v->m);
+	return this;
+}
+
+float _vector::nrm3m()
+{
+	const float len = std::sqrt(dot3_sse(m, m));
+	m = _mm_div_ps(m, _mm_set1_ps(len));
+	return len;
+}
+
+float _vector::nrm3m(const _vector* v)
+{
+	const float len = std::sqrt(dot3_sse(v->m, v->m));
+	m = _mm_div_ps(v->m, _mm_set1_ps(len));
+	return len;
+}
+
+float _vector::nrm3ms()
+{
+	const float len = std::sqrt(dot3_sse(m, m));
+	if (len == 0.0f)
+		m = _mm_setzero_ps();
+	else
+		m = _mm_div_ps(m, _mm_set1_ps(len));
+	return len;
+}
+
+_vector* _vector::nrm4()
+{
+	const float inv_len = rsqrt_nr1(dot4_sse(m, m));
+	m = _mm_mul_ps(_mm_set1_ps(inv_len), m);
+	return this;
+}
+
+bool _vector::equal(const _vector* vector)
+{
+	return _mm_movemask_ps(_mm_cmpeq_ps(vector->m, m)) == 15;
+}
+
+bool _vector::similar3(const _vector* v, float E)
+{
+	const __m128 abs_diff = _mm_and_ps(_mm_sub_ps(m, v->m), mask_abs_all());
+	return (_mm_movemask_ps(_mm_sub_ps(abs_diff, _mm_set1_ps(E))) & 7) == 7;
+}
+
+float _vector::get_angle_y()
+{
+	R_ASSERT((_valid<float>(reinterpret_cast<const _vec3<float>*>(this))));
+	if (x == 0.0f && z == 0.0f)
+		return 0.0f;
+	return std::atan2(x, z);
+}
+
+float _vector::get_angle_x()
+{
+	const float half_pi = std::numbers::pi_v<float> * 0.5f;
+	if (x == 0.0f && z == 0.0f)
+	{
+		if (y == 0.0f)
+			return 0.0f;
+		return (y <= 0.0f) ? half_pi : -half_pi;
 	}
 
-};
+	const float hyp = len2_xz();
+	if (hyp == 0.0f)
+		return (y <= 0.0f) ? half_pi : -half_pi;
 
-class _vector {     //////////// recheck all this!!!
-	float x, y, w, z;
-	__m128 m;
-	_vector();
-	_vector(float _x, float _y, float _z, float _w) {
-		x = _x;
-		y = _y;
-		w = _w;
-		z = _z;
-	}
-	_vector(const _vector* v)
-	{
-		*this = *v;
-	}
-	_vector(const _vec3<float>* v)
-	{
-		float v3; // xmm0_4
+	const float pitch = std::atan2(-y, hyp);
+	R_ASSERT(pitch == -std::atan2(y, hyp));
+	return pitch;
+}
 
-		*this = *(_vector*)&v->x;
-		//*this = *static_cast<_vector*> ( &v->x );
-		v3 = logf(-1.0);
-		this->w = v3;
-	}
-
-	float dp3(const _vector* v, const _vector* d)
+void _vector::get_angles_xy(float* _x, float* _y)
+{
+	R_ASSERT(_x && _y);
+	const float half_pi = std::numbers::pi_v<float> * 0.5f;
+	if (x == 0.0f && z == 0.0f)
 	{
-		__m128 result; // xmm0
-
-		result = _mm_mul_ps(v->m, d->m);
-		return result.m128_f32[0] + (float)(_mm_shuffle_ps(result, result, 85).m128_f32[0] + _mm_shuffle_ps(result, result, 170).m128_f32[0]);
-	}
-	float dp3(const _vector* v)
-	{
-		__m128 result; // xmm0
-
-		result = _mm_mul_ps(v->m, this->m);
-		return result.m128_f32[0] + (float)(_mm_shuffle_ps(result, result, 85).m128_f32[0] + _mm_shuffle_ps(result, result, 170).m128_f32[0]);
-	}
-	_vector* set(float _x, float _y, float _z, float _w) {
-		x = _x;
-		y = _y;
-		w = _w;
-		z = _z;
-		return this;
-	}
-	_vector* sub(const _vector* v)
-	{
-		this->m = _mm_sub_ps(this->m, v->m);
-		return this;
-	}
-	_vector* sub(const _vector* a, const _vector* v)
-	{
-		this->m = _mm_sub_ps(a->m, v->m);
-		return this;
-	}
-	float distance3sq(const _vector* v)
-	{
-		__m128 v2; // xmm0
-		__m128 v3; // xmm0
-
-		v2 = _mm_sub_ps(this->m, v->m);
-		v3 = _mm_mul_ps(v2, v2);
-		return v3.m128_f32[0] + (float)(_mm_shuffle_ps(v3, v3, 85).m128_f32[0] + _mm_shuffle_ps(v3, v3, 170).m128_f32[0]);
-	}
-	_vector* operator= (const _vector* v)
-	{
-		*this = *v;
-		return this;
-	}
-	_vector* max(const _vector* v)
-	{
-		this->m = _mm_max_ps(this->m, v->m);
-		return this;
-	}
-	_vector* min(const _vector* v)
-	{
-		this->m = _mm_min_ps(this->m, v->m);
-		return this;
-	}
-	_vector* mul(const _vector* a, const _vector* v)
-	{
-		this->m = _mm_mul_ps(a->m, v->m);
-		return this;
-	}
-	_vector* set(const _vector* v)
-	{
-		*this = *v;
-		return this;
-	}
-	_vector* splat_x(const _vector* v)
-	{
-		this->m = _mm_shuffle_ps(v->m, v->m, 0);
-		return this;
-	}
-	_vector* splat_y(const _vector* v)
-	{
-		this->m = _mm_shuffle_ps(v->m, v->m, 85);
-		return this;
-	}
-	_vector* splat_z(const _vector* v)
-	{
-		this->m = _mm_shuffle_ps(v->m, v->m, 170);
-		return this;
-	}
-	float distance3(const _vector* v)
-	{
-		__m128 v2; // xmm0
-		__m128 v3; // xmm0
-
-		v2 = _mm_sub_ps(this->m, v->m);
-		v3 = _mm_mul_ps(v2, v2);
-		return sqrtf(v3.m128_f32[0] + (float)(_mm_shuffle_ps(v3, v3, 85).m128_f32[0] + _mm_shuffle_ps(v3, v3, 170).m128_f32[0]));
-	}
-	float get_angle_y()
-	{
-		float result;
-		int v3;
-
-		if (!_valid<float>((const _vec3<float> *)this))
-			debug::fail(
-				"_valid(vec3())",
-				"d:\\trunk\\src\\ucore\\libvector.h",
-				"_vector::get_angle_y",
-				(const char*)0x3F,
-				v3);
-		result = 0.0;
-		if (this->x != 0.0 || this->z != 0.0)
-			return atan2f(this->x, this->z);
-		return result;
-	}
-	float len3()
-	{
-		__m128 result; // xmm0
-
-		result = _mm_mul_ps(this->m, this->m);
-		return sqrtf(result.m128_f32[0] + (float)(_mm_shuffle_ps(result, result, 85).m128_f32[0] + _mm_shuffle_ps(result, result, 170).m128_f32[0]));
-	}
-	float len3sq()
-	{
-		__m128 result; // xmm0
-
-		result = _mm_mul_ps(this->m, this->m);
-		return result.m128_f32[0] + (float)(_mm_shuffle_ps(result, result, 85).m128_f32[0] + _mm_shuffle_ps(result, result, 170).m128_f32[0]);
-	}
-	_vector* negate3(const _vector* a)
-	{
-		this->m = _mm_xor_ps(a->m, MM_FPSIGN_PS_3_);
-		return this;
-	}
-	float nrm3m()
-	{
-		__m128 result; // xmm3
-
-		result = _mm_mul_ps(this->m, this->m);
-		result.m128_f32[0] = sqrtf(
-			result.m128_f32[0]
-			+ (float)(_mm_shuffle_ps(result, result, 85).m128_f32[0] + _mm_shuffle_ps(result, result, 170).m128_f32[0]));
-		this->m = _mm_div_ps(this->m, _mm_shuffle_ps(result, result, 0));
-		return result.m128_f32[0];
-	}
-	_vector* set(const _vec3<float>* vec)
-	{
-		*this = *(_vector*)&vec->x;
-		float v3 = logf(-1.0); // NAN
-		this->w = v3;
-		return this;
-	}
-	_vector* vec3() {
-		return this;
-	}
-	bool equal(const _vector* vector)
-	{
-		return _mm_movemask_ps(_mm_cmpeq_ps(vector->m, this->m)) == 15;
-	}
-	__m128* _nr1_ss(__m128* result, const __m128* f, const __m128* a)
-	{
-		__m128 f2 = _mm_mul_ss(*f, *f);           // f²
-		__m128 af2 = _mm_mul_ss(*a, f2);           // a * f²
-		__m128 t = _mm_sub_ss(_mm_set_ss(3.0f), af2);  // 3.0 - a*f²
-		__m128 m = _mm_mul_ss(*f, t);            // f * (3.0 - a*f²)
-		*result = _mm_mul_ss(m, _mm_set_ss(0.5f));    // * 0.5
-
-		return result;
-	}
-	_vector* cross3(const _vector* v0, const _vector* v1)
-	{
-
-		if (v0 == this || v1 == this)
-			debug::fail(
-				"(&v0!=this) && (&v1!=this)",
-				"d:\\trunk\\src\\ucore\\libvector_pc.h",
-				"_vector::cross3",
-				(const char*)0x228,
-				0);
-		this->m = _mm_sub_ps(
-			_mm_mul_ps(_mm_shuffle_ps(v0->m, v0->m, 201), _mm_shuffle_ps(v1->m, v1->m, 210)),
-			_mm_mul_ps(_mm_shuffle_ps(v0->m, v0->m, 210), _mm_shuffle_ps(v1->m, v1->m, 201)));
-		return this;
-	}
-	_vector* mad(const _vector* p, const _vector* d, float s)
-	{
-		__m128 v4; // xmm0
-
-		v4.m128_f32[0] = s;
-		this->m = _mm_add_ps(_mm_mul_ps(_mm_shuffle_ps(v4, v4, 0), d->m), p->m);
-		return this;
-	}
-	_vector* nrm3()
-	{
-		// 1. Квадраты компонент: [x*x, y*y, z*z, w*w]
-		__m128 sq = _mm_mul_ps(this->m, this->m);
-
-		// 2. Скалярное произведение с самим собой: x² + y² + z²
-		// 85  = _MM_SHUFFLE(1,1,1,1) — broadcast y
-		// 170 = _MM_SHUFFLE(2,2,2,2) — broadcast z
-		float len_sq = sq.m128_f32[0]
-			+ _mm_shuffle_ps(sq, sq, 85).m128_f32[0]
-			+ _mm_shuffle_ps(sq, sq, 170).m128_f32[0];
-
-		// 3. Приближенный 1/√(len_sq)
-		float inv_len = 1.0f / sqrtf(len_sq);
-
-		// 4. Уточнение Ньютона-Рафсона: inv * (3.0 - len_sq * inv²) * 0.5
-		inv_len = inv_len * (3.0f - len_sq * inv_len * inv_len) * 0.5f;
-
-		// 5. Умножаем весь вектор на 1/длину (broadcast через set1_ps)
-		__m128 scale = _mm_set1_ps(inv_len);
-		this->m = _mm_mul_ps(scale, this->m);
-
-		return this;
-	}
-	_vector* set_w0()
-	{
-		this->m = _mm_and_ps(this->m, MM_fff0);
-		return this;
-	}
-	_vector* set_w1()
-	{
-		this->m = _mm_blend_ps(this->m, _mm_setr_ps(0, 0, 0, 1.0f), 0x8); // w = 1.0
-		return this;
-	}
-	_vector* set_zero()
-	{
-		*this = 0;
-		return this;
-	}
-	_vector* lerp(const _vector* p1, const _vector* p2, float t)
-	{
-		__m128 v4; // xmm0
-
-		v4.m128_f32[0] = t;
-		this->m = _mm_add_ps(_mm_mul_ps(_mm_sub_ps(p2->m, p1->m), _mm_shuffle_ps(v4, v4, 0)), p1->m);
-		return this;
-	}
-	__m128* _hadd2_xz(__m128* result, const __m128* a)
-	{
-		*result = *a;
-		result->m128_f32[0] += result->m128_f32[2];
-		return result;
-	}
-
-	//MAYBE WRONG
-	void get_angles_xy(float* _x, float* _y)
-	{
-		float y; // xmm1_4
-		__m128 v6; // xmm1
-
-		if (this->x == 0.0 && this->z == 0.0)
-		{
-			*_y = 0.0;
-			y = this->y;
-			if (y == 0.0)
-			{
-				*_x = 0.0;
-			}
-			else if (y <= 0.0)
-			{
-				*_x = std::numbers::pi / 2;
-			}
-			else
-			{
-				*_x = -(std::numbers::pi / 2);
-			}
-		}
+		*_y = 0.0f;
+		if (y == 0.0f)
+			*_x = 0.0f;
 		else
-		{
-			*_y = atan2f(this->x, this->z);
-
-			__m128 sq = _mm_mul_ps(this->m, this->m);
-			float xz_len = sqrtf(
-				sq.m128_f32[0] +
-				_mm_shuffle_ps(sq, sq, _MM_SHUFFLE(2, 2, 2, 2)).m128_f32[0]
-			);
-
-			float neg_y = -this->y;
-			*_x = atan2f(neg_y, xz_len);
-		}
+			*_x = (y <= 0.0f) ? half_pi : -half_pi;
+		return;
 	}
-	float len2_xz()
+
+	*_y = std::atan2(x, z);
+	*_x = std::atan2(-y, len2_xz());
+}
+
+__m128* _vector::_nr1_ss(__m128* result, const __m128* f, const __m128* a)
+{
+	const __m128 f2 = _mm_mul_ss(*f, *f);
+	const __m128 af2 = _mm_mul_ss(*a, f2);
+	const __m128 t = _mm_sub_ss(_mm_set_ss(3.0f), af2);
+	const __m128 prod = _mm_mul_ss(*f, t);
+	*result = _mm_mul_ss(prod, _mm_set_ss(0.5f));
+	return result;
+}
+
+__m128* _vector::_hadd2_xz(__m128* result, const __m128* a)
+{
+	*result = *a;
+	result->m128_f32[0] += result->m128_f32[2];
+	return result;
+}
+
+void _vector::generate_orthonormal_basis(const _vector* dir, _vector* up, _vector* right)
+{
+	if (std::abs(dir->x) < std::abs(dir->y))
 	{
-		__m128 v1; // xmm0
+		const float len_sq = dir->z * dir->z + dir->y * dir->y;
+		if (len_sq < 0.0f)
+			debug::fatal("sqrt: x < 0 [%f]", len_sq);
 
-		v1 = _mm_mul_ps(this->m, this->m);
-		return sqrtf(v1.m128_f32[0] + _mm_shuffle_ps(v1, v1, 170).m128_f32[0]);
+		const float inv_len = 1.0f / std::sqrt(len_sq);
+		up->x = 0.0f;
+		up->y = inv_len * dir->z;
+		up->z = -(inv_len * dir->y);
 	}
-	_vector* mul(float s)
+	else
 	{
-		__m128 v2; // xmm0
+		const float len_sq = dir->z * dir->z + dir->x * dir->x;
+		if (len_sq < 0.0f)
+			debug::fatal("sqrt: x < 0 [%f]", len_sq);
 
-		v2.m128_f32[0] = s;
-		this->m = _mm_mul_ps(_mm_shuffle_ps(v2, v2, 0), this->m);
-		return this;
+		const float inv_len = 1.0f / std::sqrt(len_sq);
+		up->x = -(inv_len * dir->z);
+		up->y = 0.0f;
+		up->z = inv_len * dir->x;
 	}
-	float nrm3ms()
+
+	// Cross(up, dir) with w = 0
+	right->cross3(up, dir);
+	right->w = 0.0f;
+}
+
+void _vector::generate_orthonormal_basis_normalized(_vector* dir, _vector* up, _vector* right)
+{
+	dir->mul(rsqrt_nr1(dir->len3sq()));
+
+	constexpr float epsilon = 0.00001f;
+	if (std::abs(std::abs(dir->y) - 1.0f) >= epsilon)
 	{
-		__m128 v1; // xmm3
-		float result; // xmm0_4
+		const float len_xz_sq = dir->x * dir->x + dir->z * dir->z;
+		if (len_xz_sq < 0.0f)
+			debug::fatal("sqrt: x < 0 [%f]", len_xz_sq);
 
-		v1 = _mm_mul_ps(this->m, this->m);
-		v1.m128_f32[0] = sqrtf(
-			v1.m128_f32[0]
-			+ (float)(_mm_shuffle_ps(v1, v1, 85).m128_f32[0] + _mm_shuffle_ps(v1, v1, 170).m128_f32[0]));
-		result = v1.m128_f32[0];
-		this->m = _mm_div_ps(this->m, _mm_shuffle_ps(v1, v1, 0));
-		if (v1.m128_f32[0] == 0.0)
-			*this = 0;
-		return result;
+		const float inv_len_xz = 1.0f / std::sqrt(len_xz_sq);
+		right->set(dir->z * inv_len_xz, 0.0f, -(dir->x * inv_len_xz), 0.0f);
+		up->set(dir->y * right->z, dir->z * right->x - dir->x * right->z, -(dir->y * right->x), 0.0f);
 	}
-	_vector* set(const _vec4<float>* v)
+	else
 	{
-		this->m = _mm_setr_ps(v->x, v->y, v->z, v->w);
-		return this;
+		const float len_xy_sq = dir->x * dir->x + dir->y * dir->y;
+		if (len_xy_sq < 0.0f)
+			debug::fatal("sqrt: x < 0 [%f]", len_xy_sq);
+
+		const float inv_len_xy = 1.0f / std::sqrt(len_xy_sq);
+		right->set(-(dir->y * inv_len_xy), dir->x * inv_len_xy, 0.0f, 0.0f);
+		up->set(-(dir->z * right->y), dir->z * right->x, dir->x * right->y - dir->y * right->x, 0.0f);
 	}
-	_vector* set_angles_xy(float _x, float _y)
-	{
-		float v4; // xmm9_4
-		float v5; // xmm8_4
-		float v6; // xmm6_4
-		float v7; // xmm0_4
+}
 
-		float sin_pitch = sinf(_x);
-		float cos_pitch = cosf(_x);
-		float sin_yaw = sinf(_y);
-		float cos_yaw = cosf(_y);
+void _vector::make_ortho_unsafe(_vector* dir, _vector* up, _vector* right)
+{
+	dir->nrm3();
+	right->cross3(up, dir);
+	right->nrm3();
+	up->cross3(dir, right);
+}
 
-		this->x = sin_yaw * cos_pitch;
-		this->y = -sin_pitch;           // вместо LODWORD ^ _xmm
-		this->z = cos_yaw * cos_pitch;
+_vector* _vector::random_dir(urandom::simple* R)
+{
+	z = next_rand_unit(R) * 2.0f - 1.0f;
+	const float phi = next_rand_unit(R) * (std::numbers::pi_v<float> * 2.0f);
+	const float sin_theta_sq = 1.0f - (z * z);
+	if (sin_theta_sq < 0.0f)
+		debug::fatal("sqrt: x < 0 [%f]", sin_theta_sq);
 
-		return this;
-	}
-	_vector* vec4()
-	{
-		return this;
-	}
-	_vector* div(const _vector* v)
-	{
-		this->m = _mm_div_ps(this->m, v->m);
-		return this;
-	}
-	// ... no comments
-	void generate_orthonormal_basis_normalized(_vector* dir, _vector* up, _vector* right)
-	{
-		// ===== Нормализация dir (sqrt + 1x Newton-Raphson) =====
-		float len_sq = dir->x * dir->x + dir->y * dir->y + dir->z * dir->z;
-		float inv_len = 1.0f / sqrtf(len_sq);
-		// Уточняем: x1 = x0 * (3.0 - a*x0²) * 0.5
-		inv_len = inv_len * (3.0f - len_sq * inv_len * inv_len) * 0.5f;
+	const float r = std::sqrt(sin_theta_sq);
+	x = std::cos(phi) * r;
+	y = std::sin(phi) * r;
+	return this;
+}
 
-		dir->x *= inv_len;
-		dir->y *= inv_len;
-		dir->z *= inv_len;
-		dir->w *= inv_len;
+_vector* _vector::random_dir(const _vector* cone_axis, float cone_angle, urandom::simple* R)
+{
+	R_ASSERT2(cone_angle < (std::numbers::pi_v<float> * 0.75f), "cone_angle < M_PI*(3.f/4.f)");
 
-		// ===== Выбор опорного вектора в зависимости от направления =====
-		// Если dir смотрит почти строго вверх/вниз (|dir.y| ≈ 1), 
-		// мировой UP (0,1,0) даст вырожденный базис — используем (0,0,1)
-		const float epsilon = 0.00001f;
+	const float spread = next_rand_unit(R) * std::tan(cone_angle);
+	_vector rnd;
+	rnd.random_dir(R);
 
-		if (fabsf(fabsf(dir->y) - 1.0f) >= epsilon)
-		{
-			// --- Опорный UP = (0, 1, 0) ---
-			up->x = 0.0f;
-			up->y = 1.0f;
-			up->z = 0.0f;
-			up->w = 0.0f;
+	mad(cone_axis, &rnd, spread);
+	return nrm3();
+}
 
-			// Проекция на XZ: right = normalize(cross(up, dir))
-			float len_xz_sq = dir->x * dir->x + dir->z * dir->z;
-			if (len_xz_sq < 0.0f)
-				debug::fatal("sqrt: x < 0 [%f]", len_xz_sq);
+_vector* _vector::random_point_box(const _vector* box_size, urandom::simple* R)
+{
+	const float rx = next_rand_unit(R);
+	const float ry = next_rand_unit(R);
+	const float rz = next_rand_unit(R);
 
-			float len_xz = sqrtf(len_xz_sq);
-			float inv_len_xz = 1.0f / len_xz;
-
-			right->x = dir->z * inv_len_xz;
-			right->y = 0.0f;
-			right->z = -(dir->x * inv_len_xz);  // XOR _xmm = смена знака
-			right->w = 0.0f;
-
-			// up = cross(dir, right) — гарантирует строгую ортогональность
-			up->x = dir->y * right->z;
-			up->y = dir->z * right->x - dir->x * right->z;
-			up->z = -(dir->y * right->x);
-			up->w = 0.0f;
-		}
-		else
-		{
-			// --- Опорный UP = (0, 0, 1) ---
-			up->x = 0.0f;
-			up->y = 0.0f;
-			up->z = 1.0f;
-			up->w = 0.0f;
-
-			// Проекция на XY: right = normalize(cross(up, dir))
-			float len_xy_sq = dir->x * dir->x + dir->y * dir->y;
-			if (len_xy_sq < 0.0f)
-				debug::fatal("sqrt: x < 0 [%f]", len_xy_sq);
-
-			float len_xy = sqrtf(len_xy_sq);
-			float inv_len_xy = 1.0f / len_xy;
-
-			right->x = -(dir->y * inv_len_xy);  // XOR _xmm = смена знака
-			right->y = dir->x * inv_len_xy;
-			right->z = 0.0f;
-			right->w = 0.0f;
-
-			// up = cross(dir, right)
-			up->x = -(dir->z * right->y);
-			up->y = dir->z * right->x;
-			up->z = dir->x * right->y - dir->y * right->x;
-			up->w = 0.0f;
-		}
-	}
-	_vector* mad(const _vector* d, float s)
-	{
-		__m128 v3; // xmm0
-
-		v3.m128_f32[0] = s;
-		this->m = _mm_add_ps(_mm_mul_ps(_mm_shuffle_ps(v3, v3, 0), d->m), this->m);
-		return this;
-	}
-	_vector* max(const _vector* v1, const _vector* v2)
-	{
-		this->m = _mm_max_ps(v1->m, v2->m);
-		return this;
-	}
-	_vector* max_1(const _vector* v1, const _vector* v2)
-	{
-		_vector v3; // xmm0
-
-		v3 = *v1;
-		v3.x = fmaxf(*((float*)&v1), v2->x);
-		*this = v3;
-		return this;
-	}
-	_vector* min(const _vector* v1, const _vector* v2)
-	{
-		this->m = _mm_min_ps(v1->m, v2->m);
-		return this;
-	}
-	_vector* min_1(const _vector* v1, const _vector* v2)
-	{
-		_vector v3; // xmm0
-
-		v3 = *v1;
-		v3.x = fminf(*((float*)&v1), v2->x);
-		*this = v3;
-		return this;
-	}
-	_vector* mul(const _vector* a, float s)
-	{
-		__m128 v3; // xmm0
-
-		v3.m128_f32[0] = s;
-		this->m = _mm_mul_ps(_mm_shuffle_ps(v3, v3, 0), a->m);
-		return this;
-	}
-	_vector* set_all(float s)
-	{
-		__m128 v2; // xmm0
-
-		v2.m128_f32[0] = s;
-		this->m = _mm_shuffle_ps(v2, v2, 0);
-		return this;
-	}
-	_vector* add(const _vector* v)
-	{
-		this->m = _mm_add_ps(v->m, this->m);
-		return this;
-	}
-	// URANDOM::SIMPLE???
-	_vector* random_dir(urandom::simple* R)
-	{
-		volatile int v3; // eax
-		volatile int v4; // eax
-		__m128 v5; // xmm6
-		float v6; // xmm8_4
-		float v7; // xmm7_4
-		float v8; // xmm6_4
-		float v9; // xmm0_4
-
-		v5 = (__m128)(1.0f);
-		v3 = 214013 * R->holdrand + 2531011;
-		R->holdrand = v3;
-		this->z = (float)((float)((float)((v3 >> 16) & 0x7FFF) * 0.000030518509) * 2.0) - 1.0;
-		v4 = 214013 * R->holdrand + 2531011;
-		R->holdrand = v4;
-		v5.m128_f32[0] = 1.0 - (float)(this->z * this->z);
-		v6 = (float)((float)((v4 >> 16) & 0x7FFF) * 0.000030518509) * 6.2831855;
-		if (v5.m128_f32[0] < 0.0)
-			debug::fatal("sqrt: x < 0 [%f]", (v5.m128_f32[0]));
-		v7 = _mm_sqrt_ps(v5).m128_f32[0];
-		v8 = sinf(v6);
-		v9 = cosf(v6);
-		this->y = v8 * v7;
-		this->x = v9 * v7;
-		return this;
-	}
-	_vector* random_dir(const _vector* cone_axis, float cone_angle, urandom::simple* R)
-	{
-		volatile int v7; // ebx
-		_vector* v8; // rdi
-		float v9; // xmm0_4
-		__m128 v11; // xmm7
-		__m128 v12; // xmm3
-		__m128 v13; // xmm3
-		__m128 v14; // xmm2
-		float v15; // xmm1_4
-		_vector rnd; // [rsp+20h] [rbp-48h] BYREF
-
-		if (cone_angle >= 2.3561945)
-			debug::fail(
-				"cone_angle<M_PI*(3.f/4.f)",
-				"d:\\trunk\\src\\ucore\\libvector.h",
-				"_vector::random_dir",
-				(const char*)0x35,
-				rnd.m.m128_i32[0]);
-		v7 = 214013 * R->holdrand + 2531011;
-		R->holdrand = v7;
-		v8 = _vector::random_dir(R); // fix, orig v8 = _vector::random_dir(&rnd, R)
-		v9 = tanf(cone_angle);
-		v11 = (__m128)(3.0f);
-		v12 = _mm_set_ss(static_cast<float>((v7 >> 16) & 0x7FFF));
-		v12.m128_f32[0] = (float)(v12.m128_f32[0] * 0.000030518509) * v9;
-		v13 = _mm_add_ps(_mm_mul_ps(_mm_shuffle_ps(v12, v12, 0), v8->m), cone_axis->m);
-		v14 = _mm_mul_ps(v13, v13);
-		v14.m128_f32[0] = v14.m128_f32[0]
-			+ (float)(_mm_shuffle_ps(v14, v14, 85).m128_f32[0] + _mm_shuffle_ps(v14, v14, 170).m128_f32[0]);
-		v15 = 1.0 / sqrtf(v14.m128_f32[0]);
-		v11.m128_f32[0] = (float)((float)(3.0 - (float)(v15 * (float)(v14.m128_f32[0] * v15))) * v15) * 0.5;
-		this->m = _mm_mul_ps(_mm_shuffle_ps(v11, v11, 0), v13);
-		return this;
-	}
-	_vector* reflect3(const _vector* dir, const _vector* norm)
-	{
-		__m128 v4; // xmm2
-		__m128 v5; // xmm0
-
-		v4 = _mm_mul_ps(norm->m, dir->m);
-		v5 = _mm_shuffle_ps(v4, v4, 85);
-		v5.m128_f32[0] = (float)((float)(v5.m128_f32[0] + _mm_shuffle_ps(v4, v4, 170).m128_f32[0]) + v4.m128_f32[0]) * -2.0;
-		this->m = _mm_add_ps(_mm_mul_ps(_mm_shuffle_ps(v5, v5, 0), norm->m), dir->m);
-		return this;
-	}
-	_vector* negate()
-	{
-		this->m = _mm_xor_ps(this->m, MM_FPSIGN_PS);
-		return this;
-	}
-	_vector(_vector* v)
-	{
-		*this = *v;
-	}
-	_vector* set(_vector* v)
-	{
-		*this = *v;
-		return this;
-	}
-	_vector* mul(const _vector* v)
-	{
-		this->m = _mm_mul_ps(v->m, this->m);
-		return this;
-	}
-	_vector* add(const _vector* a, const _vector* v)
-	{
-		this->m = _mm_add_ps(a->m, v->m);
-		return this;
-	}
-	_vector* negate3()
-	{
-		this->m = _mm_xor_ps(this->m, MM_FPSIGN_PS_3__0);
-		return this;
-	}
-	_vector* negate3()
-	{
-		this->m = _mm_xor_ps(this->m, MM_FPSIGN_PS_3__0);
-		return this;
-	}
-	_vector* nrm3(const _vector* v)
-	{
-		__m128 v2; // xmm3
-		__m128 v4; // xmm4
-		float v5; // xmm2_4
-
-		v2 = (__m128)(3.0f);
-		v4 = _mm_mul_ps(v->m, v->m);
-		v4.m128_f32[0] = v4.m128_f32[0]
-			+ (float)(_mm_shuffle_ps(v4, v4, 85).m128_f32[0] + _mm_shuffle_ps(v4, v4, 170).m128_f32[0]);
-		v5 = 1.0 / sqrtf(v4.m128_f32[0]);
-		v2.m128_f32[0] = (float)((float)(3.0 - (float)(v5 * (float)(v4.m128_f32[0] * v5))) * v5) * 0.5;
-		this->m = _mm_mul_ps(_mm_shuffle_ps(v2, v2, 0), v->m);
-		return this;
-	}
-
-	//REMAKE THIS ASAP
-	void generate_orthonormal_basis(const _vector* dir, _vector* up, _vector* right)
-	{
-		// v8[0] = dir->z * dir->z
-		float v8 = dir->z * dir->z;
-
-		// if (fabsf(dir->x) < fabsf(dir->y))
-		if (fabsf(dir->x) < fabsf(dir->y))
-		{
-			// v8 = z*z + y*y
-			v8 = v8 + dir->y * dir->y;
-			if (v8 < 0.0f)
-				debug::fatal("sqrt: x < 0 [%f]", v8);
-
-			float v11 = 1.0f / sqrtf(v8);
-
-			up->x = 0.0f;
-			up->y = v11 * dir->z;
-			up->z = -(v11 * dir->y);   // LODWORD(...) ^ _xmm  → смена знака
-		}
-		else
-		{
-			// v8 = z*z + x*x
-			v8 = v8 + dir->x * dir->x;
-			if (v8 < 0.0f)
-				debug::fatal("sqrt: x < 0 [%f]", v8);
-
-			float v9 = 1.0f / sqrtf(v8);
-			float v10 = v9 * dir->z;
-
-			up->y = 0.0f;
-			up->x = -(v10);              // LODWORD(v10) ^ _xmm  → смена знака
-			up->z = v9 * dir->x;
-		}
-
-		// Оригинальный assert на aliasing
-		if (up == right || dir == right)
-			debug::fail(
-				"(&v0!=this) && (&v1!=this)",
-				"d:\\trunk\\src\\ucore\\libvector_pc.h",
-				"_vector::cross3",
-				(const char*)0x228,
-				0);
-
-		// right = up × dir  (точно как в оригинальном SSE: shuffle 210/201 даёт up×dir, а не dir×up)
-		right->x = up->y * dir->z - up->z * dir->y;
-		right->y = up->z * dir->x - up->x * dir->z;
-		right->z = up->x * dir->y - up->y * dir->x;
-		right->w = 0.0f;   // SSE cross даёт w = 0
-	}
-	// local variable allocation has failed, the output may be wrong!
-	_vector* set3fw(const _vec3<float>* v, double _w)
-	{
-		this->m = _mm_unpacklo_ps(
-			_mm_unpacklo_ps((__m128)LODWORD(v->x), (__m128)LODWORD(v->z)),
-			_mm_unpacklo_ps((__m128)LODWORD(v->y), *(__m128*) & _w));
-		return this;
-	}
-	_vector* random_point_box(const _vector* box_size, urandom::simple* R)
-	{
-		float z = box_size->z;
-
-		int v5 = 214013 * R->holdrand + 2531011;
-		R->holdrand = v5;
-
-		float y = box_size->y;
-
-		int v7 = 214013 * R->holdrand + 2531011;
-		R->holdrand = v7;
-
-		float x = box_size->x;
-
-		int v9 = 214013 * R->holdrand + 2531011;
-		R->holdrand = v9;
-
-		int v10 = box_size->m.m128_i32[0];
-
-		this->m.m128_i32[3] = box_size->m.m128_i32[3];
-
-		// X: через SSE int2float
-		__m128i v11 = _mm_cvtsi32_si128((v9 >> 16) & 0x7FFF);
-		float neg_x = std::bit_cast<float>(static_cast<std::uint32_t>(v10) ^ 0x80000000u);
-		this->x = (_mm_cvtepi32_ps(v11).m128_f32[0] * 0.000030518509f) * (x - neg_x) + neg_x;
-
-		// Y: скалярный путь
-		float neg_y = std::bit_cast<float>(std::bit_cast<std::uint32_t>(y) ^ 0x80000000u);
-		this->y = (((float)((v7 >> 16) & 0x7FFF) * 0.000030518509f) * (y - neg_y)) + neg_y;
-
-		// Z: скалярный путь
-		float neg_z = std::bit_cast<float>(std::bit_cast<std::uint32_t>(z) ^ 0x80000000u);
-		this->z = (((float)((v5 >> 16) & 0x7FFF) * 0.000030518509f) * (z - neg_z)) + neg_z;
-
-		return this;
-	}
-	float distance2_xz(const _vector* v)
-	{
-		__m128 v2; // xmm3
-		_vector t; // [rsp+0h] [rbp-18h]
-
-		t.m = _mm_sub_ps(this->m, v->m);
-		t.m.m128_i32[1] = 0;
-		v2 = _mm_mul_ps(t.m, t.m);
-		return sqrtf(v2.m128_f32[0] + (float)(_mm_shuffle_ps(v2, v2, 85).m128_f32[0] + _mm_shuffle_ps(v2, v2, 170).m128_f32[0]));
-	}
-	_vector* div(float s)
-	{
-		__m128 v2; // xmm0
-
-		v2.m128_f32[0] = s;
-		this->m = _mm_div_ps(this->m, _mm_shuffle_ps(v2, v2, 0));
-		return this;
-	}
-	_vector* vec4()
-	{
-		return this;
-	}
-	_vector* nrm4()
-	{
-		__m128 v1; // xmm3
-		__m128 v3; // xmm1
-		__m128 v4; // xmm4
-		float v5; // xmm2_4
-
-		v1 = (__m128)(3.0f);
-		v3 = _mm_mul_ps(this->m, this->m);
-		v4 = _mm_add_ps(_mm_movehl_ps(v3, v3), v3);
-		v4.m128_f32[0] = v4.m128_f32[0] + _mm_shuffle_ps(v4, v4, 1).m128_f32[0];
-		v5 = 1.0 / sqrtf(v4.m128_f32[0]);
-		v1.m128_f32[0] = (float)((float)(3.0 - (float)(v5 * (float)(v4.m128_f32[0] * v5))) * v5) * 0.5;
-		this->m = _mm_mul_ps(_mm_shuffle_ps(v1, v1, 0), this->m);
-		return this;
-	}
-	float distance2sq(const _vector* v)
-	{
-		__m128 v2; // xmm0
-		__m128 v3; // xmm0
-
-		v2 = _mm_sub_ps(this->m, v->m);
-		v3 = _mm_mul_ps(v2, v2);
-		return v3.m128_f32[0] + _mm_shuffle_ps(v3, v3, 85).m128_f32[0];
-	}
-	float dp2(const _vector* v, const _vector* d)
-	{
-		__m128 v3; // xmm0
-
-		v3 = _mm_mul_ps(v->m, d->m);
-		return v3.m128_f32[0] + _mm_shuffle_ps(v3, v3, 85).m128_f32[0];
-	}
-	float len2sq()
-	{
-		__m128 v1; // xmm0
-
-		v1 = _mm_mul_ps(this->m, this->m);
-		return v1.m128_f32[0] + _mm_shuffle_ps(v1, v1, 85).m128_f32[0];
-	}
-	void make_ortho_unsafe(_vector* dir, _vector* up, _vector* right)
-	{
-		__m128 v3; // xmm6
-		__m128 v7; // xmm3
-		__m128 v8; // xmm1
-		float v9; // xmm2_4
-		__m128 v10; // xmm3
-		__m128 v11; // xmm2
-		float v12; // xmm1_4
-		int v13; // [rsp+20h] [rbp-28h]
-
-		v3 = (__m128)(3.0f);
-		v7 = _mm_mul_ps(dir->m, dir->m);
-		v8 = (__m128)(3.0f);
-		v7.m128_f32[0] = v7.m128_f32[0]
-			+ (float)(_mm_shuffle_ps(v7, v7, 85).m128_f32[0] + _mm_shuffle_ps(v7, v7, 170).m128_f32[0]);
-		v9 = 1.0 / sqrtf(v7.m128_f32[0]);
-		v8.m128_f32[0] = (float)((float)(3.0 - (float)(v9 * (float)(v7.m128_f32[0] * v9))) * v9) * 0.5;
-		dir->m = _mm_mul_ps(_mm_shuffle_ps(v8, v8, 0), dir->m);
-		if (up == right || dir == right)
-			debug::fail(
-				"(&v0!=this) && (&v1!=this)",
-				"d:\\trunk\\src\\ucore\\libvector_pc.h",
-				"_vector::cross3",
-				(const char*)0x228,
-				v13);
-		v10 = _mm_sub_ps(
-			_mm_mul_ps(_mm_shuffle_ps(up->m, up->m, 201), _mm_shuffle_ps(dir->m, dir->m, 210)),
-			_mm_mul_ps(_mm_shuffle_ps(up->m, up->m, 210), _mm_shuffle_ps(dir->m, dir->m, 201)));
-		v11 = _mm_mul_ps(v10, v10);
-		v11.m128_f32[0] = v11.m128_f32[0]
-			+ (float)(_mm_shuffle_ps(v11, v11, 85).m128_f32[0] + _mm_shuffle_ps(v11, v11, 170).m128_f32[0]);
-		v12 = 1.0 / sqrtf(v11.m128_f32[0]);
-		v3.m128_f32[0] = (float)((float)(3.0 - (float)(v12 * (float)(v11.m128_f32[0] * v12))) * v12) * 0.5;
-		right->m = _mm_mul_ps(_mm_shuffle_ps(v3, v3, 0), v10);
-		if (dir == up || right == up)
-			debug::fail(
-				"(&v0!=this) && (&v1!=this)",
-				"d:\\trunk\\src\\ucore\\libvector_pc.h",
-				"_vector::cross3",
-				(const char*)0x228,
-				v13);
-		up->m = _mm_sub_ps(
-			_mm_mul_ps(_mm_shuffle_ps(right->m, right->m, 210), _mm_shuffle_ps(dir->m, dir->m, 201)),
-			_mm_mul_ps(_mm_shuffle_ps(right->m, right->m, 201), _mm_shuffle_ps(dir->m, dir->m, 210)));
-	}
-	float nrm3m(const _vector* v)
-	{
-		__m128 v2; // xmm3
-
-		v2 = _mm_mul_ps(v->m, v->m);
-		v2.m128_f32[0] = sqrtf(
-			v2.m128_f32[0]
-			+ (float)(_mm_shuffle_ps(v2, v2, 85).m128_f32[0] + _mm_shuffle_ps(v2, v2, 170).m128_f32[0]));
-		this->m = _mm_div_ps(v->m, _mm_shuffle_ps(v2, v2, 0));
-		return v2.m128_f32[0];
-	}
-	_vector* set_angle_y(float y)
-	{
-		float v3; // xmm6_4
-		float v4; // xmm0_4
-
-		this->m.m128_i32[1] = 0;
-		v3 = sinf(y);
-		v4 = cosf(y);
-		this->x = v3;
-		this->z = v4;
-		return this;
-	}
-	_vector* abs()
-	{
-		this->m = _mm_and_ps(
-			this->m,
-			_mm_castsi128_ps(_mm_set1_epi32(0x7FFFFFFF))
-		);
-		return this;
-	}
-	float distance2sq_xz(const _vector* v)
-	{
-		__m128 v2; // xmm3
-		_vector t; // [rsp+0h] [rbp-18h]
-
-		t.m = _mm_sub_ps(this->m, v->m);
-		t.m.m128_i32[1] = 0;
-		v2 = _mm_mul_ps(t.m, t.m);
-		return v2.m128_f32[0] + (float)(_mm_shuffle_ps(v2, v2, 85).m128_f32[0] + _mm_shuffle_ps(v2, v2, 170).m128_f32[0]);
-	}
-	float get_angle_x()
-	{
-		if (this->x == 0.0f && this->z == 0.0f)
-		{
-			float y = this->y;
-			if (y == 0.0f)
-				return 0.0f;
-			else if (y <= 0.0f)
-				return 1.5707964f;
-			else
-				return -1.5707964f;
-		}
-		else
-		{
-			__m128 sq = _mm_mul_ps(this->m, this->m);
-			float hyp = sqrtf(
-				sq.m128_f32[0] +
-				_mm_shuffle_ps(sq, sq, _MM_SHUFFLE(2, 2, 2, 2)).m128_f32[0]
-			);
-
-			if (hyp == 0.0f)
-			{
-				if (this->y <= 0.0f)
-					return 1.5707964f;
-				else
-					return -1.5707964f;
-			}
-			else
-			{
-				float neg_y = -this->y;  // COERCE_FLOAT(m.m128_i32[1] ^ _xmm)
-
-				float v7 = atan2f(neg_y, hyp);
-				if (v7 != -atan2f(this->y, hyp))
-					debug::fail(
-						"atan2(-y, hyp) == -atan2(y, hyp)",
-						"d:\\trunk\\src\\ucore\\libvector.h",
-						"_vector::get_angle_x",
-						(const char*)0x52,
-						0);  // v8 был неинициализированным мусором IDA
-
-				return atan2f(neg_y, hyp);
-			}
-		}
-	}
-	float len2sq_xz()
-	{
-		__m128 v1; // xmm0
-
-		v1 = _mm_mul_ps(this->m, this->m);
-		return v1.m128_f32[0] + _mm_shuffle_ps(v1, v1, 170).m128_f32[0];
-	}
-	bool similar3(const _vector* v, float E)
-	{
-		__m128 v3; // xmm0
-
-		v3.m128_f32[0] = E;
-
-		return (_mm_movemask_ps(
-			_mm_sub_ps(
-				_mm_and_ps(_mm_sub_ps(this->m, v->m), MM_FPABS_PS),
-				_mm_shuffle_ps(v3, v3, 0)
-			)
-		) & 7) == 7;
-	}
-	bool similar3(const _vector* v, float E)
-	{
-		__m128 v3; // xmm0
-
-		v3.m128_f32[0] = E;
-		return (_mm_movemask_ps(
-			_mm_sub_ps(
-				_mm_and_ps(
-					_mm_sub_ps(this->m, v->m),
-					_mm_castsi128_ps(_mm_set1_epi32(0x7FFFFFFF))
-				),
-				_mm_shuffle_ps(v3, v3, 0)
-			)
-		) & 7) == 7;
-	}
-	float dp4(const _vector* v, const _vector* d)
-	{
-		__m128 v3; // xmm1
-		__m128 v4; // xmm0
-
-		v3 = _mm_mul_ps(v->m, d->m);
-		v4 = _mm_add_ps(_mm_movehl_ps(v3, v3), v3);
-		return v4.m128_f32[0] + _mm_shuffle_ps(v4, v4, 1).m128_f32[0];
-	}
-	float len4sq()
-	{
-		__m128 v1; // xmm1
-		__m128 v2; // xmm0
-
-		v1 = _mm_mul_ps(this->m, this->m);
-		v2 = _mm_add_ps(_mm_movehl_ps(v1, v1), v1);
-		return v2.m128_f32[0] + _mm_shuffle_ps(v2, v2, 1).m128_f32[0];
-	}
-};
+	w = box_size->w;
+	x = rx * (box_size->x * 2.0f) - box_size->x;
+	y = ry * (box_size->y * 2.0f) - box_size->y;
+	z = rz * (box_size->z * 2.0f) - box_size->z;
+	return this;
+}

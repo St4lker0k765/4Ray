@@ -39,7 +39,7 @@ protected:
 	// ref-counting
 	void				_dec() { if (0 == p_) return;	p_->refs--; 	if (0 == p_->refs)	p_ = 0; }
 public:
-	void				_set(str_c rhs, str_type type = default_string) { str_value* v = g_string_container->dock(rhs, type); if (0 != v) v->refs++; _dec(); p_ = v; }
+	void				_set(str_c rhs, str_type type = default_string);
 	void				_set(str_shared const& rhs) { str_value* v = rhs.p_; if (0 != v) v->refs++; _dec(); p_ = v; }
 	const str_value* _get()	const { return p_; }
 public:
@@ -115,6 +115,15 @@ public:
 	u64					stats();
 };
 UCORE_API	extern		str_container* g_string_container;
+
+inline void str_shared::_set(str_c rhs, str_type type)
+{
+	str_value* v = g_string_container->dock(rhs, type);
+	if (0 != v)
+		v->refs++;
+	_dec();
+	p_ = v;
+}
 //////////////////////////////////////////////////////////////////////////
 struct smem_value // sizeof=0x20;variable_size
 {

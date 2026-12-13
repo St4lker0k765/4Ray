@@ -32,9 +32,16 @@ const	float		PI_DIV_6	= 0.5235987755982988730771072305466f;
 const	float		PI_DIV_8	= 0.3926990816987241548078304229099f;
 
 // Define types and namespaces (CPU & FPU)
+#include	<algorithm>
+#include	<cmath>
 #include	"libtypes.h"
 #include	"libbitwise.h"
 #include	"libstdext.h"
+
+template <class T> inline T _abs(T a) { return std::abs(a); }
+template <class T> inline T _sqrt(T a) { return static_cast<T>(std::sqrt(a)); }
+template <class T> inline T _min(T a, T b) { return std::min(a, b); }
+template <class T> inline T _max(T a, T b) { return std::max(a, b); }
 
 // comparisions
 inline BOOL  fsimilar		( float		a, float	b, float	cmp=EPS )		{ return abs(a-b)<cmp;	}
@@ -178,6 +185,7 @@ inline float		angle_inertion_var(float src, float tgt, float min_speed, float ma
 	return			src;
 }
 
+#ifdef _QUATERNION_DEFINED
 template <class T>
 inline _matrix<T>& _matrix<T>::rotation	(const _quaternion<T> &Q) 
 {
@@ -223,7 +231,7 @@ inline _quaternion<T>& _quaternion<T>::set(const _matrix<T>& M)
 		z = (M._21 - M._12) * s;
 	}else{
 		int biggest;
-		enum {A,E,I};
+		enum : int { A, E, I };
 		if (M._11 > M._22){
 			if (M._33 > M._11)
 				biggest = I;	
@@ -335,3 +343,4 @@ inline _quaternion<T>& _quaternion<T>::set(const _matrix<T>& M)
 	}
 	return *this;
 }
+#endif // _QUATERNION_DEFINED
