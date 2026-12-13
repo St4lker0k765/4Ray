@@ -63,7 +63,7 @@ public:
 		if (array_archive->writing())
 		{
 			if (store_count)
-				array_archive->w_u32(attr_flag, "count", nullptr, size, 0, -1u, 0);
+				array_archive->w_u32(attr_flag, "count", nullptr, size, 0, u32(-1), 0);
 			inherited::_count = size;
 			return;
 		}

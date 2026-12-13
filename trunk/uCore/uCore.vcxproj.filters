@@ -131,6 +131,12 @@
     <ClCompile Include="vfs_streams.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="stdafx.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="libvector.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="archive.h">
@@ -299,6 +305,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="libflags.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="libvector.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

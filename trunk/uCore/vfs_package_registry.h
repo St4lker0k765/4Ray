@@ -5,6 +5,7 @@ namespace vfs
 	// Registry of mounted VFS package archives (.vfx) across up to 8 priority layers.
 	class package_registry
 	{
+	public:
 		struct file
 		{
 			str_shared name;
@@ -34,6 +35,8 @@ namespace vfs
 			u_vector<str_shared> levels;
 			x_reader handle;
 			u32 id;
+
+			x_reader& get_handle();
 		};
 		struct pointer
 		{
@@ -58,7 +61,7 @@ namespace vfs
 		~package_registry();
 
 		u64 dlc_downloaded();
-		u64 format();
+		u64 format() { return format_; }
 		u64 level_downloaded(const char* name);
 
 		// Reads a single file entry descriptor from istream, resolving name and package base_id.

@@ -297,3 +297,18 @@ inline void u_delete(T* const& ptr)
 		const_cast<T*&>(ptr) = nullptr;
 	}
 }
+
+class UCORE_API suballocator
+{
+protected:
+	u32 memsize = 0;
+	svector<void*, 16> pools;
+	void newpool();
+public:
+	explicit suballocator(u32 memsize_);
+	~suballocator();
+
+	void allocate(void** pptr, u32 size);
+	void deallocate(void** pptr);
+	u32 stats() const;
+};
