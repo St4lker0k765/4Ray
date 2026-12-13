@@ -36,14 +36,45 @@ void archive_stream_impl::destroy_me()
 	u_delete(self);
 }
 
+intrusive_base_pool::intrusive_base_pool() = default;
+intrusive_base_pool::~intrusive_base_pool() = default;
+
+archive_manager* archive_manager::instance = nullptr;
+archive_manager::~archive_manager() = default;
+
+archive::archive() = default;
+archive::~archive() = default;
+void archive::destroy_me() {}
+
+void* create_archive_array_stream(u32 size)
+{
+	return memory().main_realloc(nullptr, size, 0, "archive_array_stream", false);
+}
+
+void destroy_archive_array_stream(void* ptr, u32 /*size*/)
+{
+	if (ptr)
+		memory().main_realloc(ptr, 0, 0, "archive_array_stream", false);
+}
+
 ARCHIVE_PTR create_archive_stream(vfs::ireader* data, const vfs::reader_base& reader, archive_stable* stable)
 {
 	return archive_stream_impl::create(data, reader, stable);
 }
 
+UCORE_API ARCHIVE_PTR create_archive_stream(const gtl::intrusive_ptr<vfs::ireader>& data, const vfs::reader_base& reader, archive_stable* stable)
+{
+	return archive_stream_impl::create(const_cast<vfs::ireader*>(data.get()), reader, stable);
+}
+
 ARCHIVE_PTR create_archive_stream(vfs::iwriter* w, u8 modes, archive_stable* stable)
 {
 	return archive_stream_impl::create(w, modes, stable);
+}
+
+UCORE_API ARCHIVE_PTR create_archive_stream(const gtl::intrusive_ptr<vfs::iwriter>& w, u8 modes, archive_stable* stable)
+{
+	return archive_stream_impl::create(const_cast<vfs::iwriter*>(w.get()), modes, stable);
 }
 
 ARCHIVE_PTR create_archive_stream(u32 arch_chunk_idx, const vfs::reader_base& reader, archive& parent, u64 fl, const char* key)

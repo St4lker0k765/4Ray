@@ -87,6 +87,9 @@ vfs::path_notifier::filter::filter(const char* dir, const char* masks, u32 flags
 		}
 	}
 
+	for (const auto& m : _masks)
+		_masks_abi.push_back(m);
+
 	if (vfs::path_notifier::_instance)
 		vfs::path_notifier::_instance->add_filter(this);
 }
@@ -151,6 +154,18 @@ bool vfs::path_notifier::filter::check_and_reset(u_vector<str_shared>* buffer)
 	return true;
 }
 
+int vfs::path_notifier::filter::check_and_reset(u_vector16<str_shared, allocator_t, u16>* buffer)
+{
+	u_vector<str_shared> tmp;
+	const bool res = check_and_reset(buffer ? &tmp : nullptr);
+	if (res && buffer)
+	{
+		for (const auto& s : tmp)
+			buffer->push_back(s);
+	}
+	return res ? 1 : 0;
+}
+
 vfs::path_notifier::excluder::excluder(const char* file) : _file(file)
 {
 	R_ASSERT(!std::strstr(file, "\\\\"));
@@ -174,6 +189,11 @@ vfs::path_notifier::disabler::~disabler()
 {
 	if (vfs::path_notifier::_instance)
 		vfs::path_notifier::_instance->enabled(true);
+}
+
+vfs::path_notifier::path_notifier(const char* dir, int /*flags*/)
+	: _dir(dir)
+{
 }
 
 vfs::path_notifier::~path_notifier()
@@ -335,7 +355,7 @@ void vfs::path_notifier::on_read(DWORD error_code, DWORD bytes_transfered, LPOVE
 					continue;
 				if (!is_modify && (flags & ff_modified_only) == 0)
 					continue;
-				if (!pattern_match_path(full_path, flt->dir().c_str(), flt->masks()))
+				if (!pattern_match_path(full_path, flt->dir().c_str(), flt->_masks))
 					continue;
 
 				const char* rel_to_filter = full_path + std::strlen(flt->dir().c_str());

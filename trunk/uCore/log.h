@@ -1,11 +1,18 @@
 #pragma once
 
-void slog(const char* s);
-void rlog(const char* format, ...);
+UCORE_API void slog(const char* s);
+UCORE_API void rlog(const char* format, ...);
 
 typedef void (*LogCallback)(LPCSTR string);
 
-class logger : public threading::mutex
+UCORE_API void log_add_callback(LogCallback callback);
+UCORE_API void log_clear_callbacks();
+UCORE_API void log_lock();
+UCORE_API void log_unlock();
+UCORE_API str_shared log_flush();
+UCORE_API u_vector32<str_shared, allocator_t, u32>& log_file();
+
+class UCORE_API logger : public threading::mutex
 {
 protected:
 	bool flush_forced;

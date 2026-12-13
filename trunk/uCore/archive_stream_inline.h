@@ -7,12 +7,12 @@ inline void archive_stream<Derived, Base>::r_debug_info_impl(u64 fl, const char*
 	if (!debug_mode())
 		return;
 
-	u_string key_r;
+	u_string<32> key_r;
 	r_stringz(fl, key_r);
 	if (key && *key && std::strcmp(key_r.c_str(), key) != 0)
 		debug::fatal("archive_stream: [key_r: %s != key: %s]", key_r.c_str(), key);
 
-	u_string type_info_r;
+	u_string<32> type_info_r;
 	r_stringz(fl, type_info_r);
 	if (type_info && std::strcmp(type_info_r.c_str(), type_info) != 0)
 		debug::fatal("archive_stream: [key_r(type_info_r): %s(%s) != key(type_info): %s(%s)]",
@@ -84,7 +84,7 @@ inline void archive_stream<Derived, Base>::read_begin(vfs::ireader* data, const 
 	{
 		if (!stable)
 			_stable = u_new<archive_stable>();
-		if (!_stable || (_stable->m_ref_count == 1 && !_stable->read_begin(local)))
+		if (!_stable || (_stable->_ref_count == 1 && !_stable->read_begin(local)))
 		{
 			_modes.set(archive_def::emode_stable, false);
 			_stable = nullptr;
@@ -150,7 +150,7 @@ inline intrusive_ptr<archive_stable> archive_stream<Derived, Base>::read_end()
 	if (!this->reading())
 		return nullptr;
 
-	if (_stable && _stable->m_ref_count == 1)
+	if (_stable && _stable->_ref_count == 1)
 	{
 		_stable->read_end(&_readers[0]);
 		intrusive_ptr<archive_stable> res = _stable;
@@ -175,7 +175,7 @@ inline void archive_stream<Derived, Base>::write_begin(vfs::iwriter* data, archi
 	{
 		if (!stable)
 			_stable = u_new<archive_stable>();
-		if (_stable && _stable->m_ref_count == 1)
+		if (_stable && _stable->_ref_count == 1)
 		{
 			_stable->check_end();
 			_stable->write_begin(*data);
@@ -222,7 +222,7 @@ inline intrusive_ptr<archive_stable> archive_stream<Derived, Base>::write_end()
 	if (!_subsection && multi_chunk())
 		writer_idx(0).chunk_close();
 
-	if (_stable && _stable->m_ref_count == 1)
+	if (_stable && _stable->_ref_count == 1)
 	{
 		_stable->write_end(&writer_idx(0));
 		intrusive_ptr<archive_stable> res = _stable;
@@ -304,30 +304,28 @@ inline ARCHIVE_PTR archive_stream<Derived, Base>::do_w_section_s(archive* arch, 
 }
 
 template <typename Derived, typename Base>
-inline intrusive_ptr<archive_array_base<archive>>* archive_stream<Derived, Base>::r_array_s(u64 fl, const char* key, const char* value_key_format, bool sort_needed)
+inline intrusive_ptr<archive_array_base<archive>> archive_stream<Derived, Base>::r_array_s(u64 fl, const char* key, const char* value_key_format, bool sort_needed)
 {
 	r_debug_info(fl, key, "array");
 	ARCHIVE_PTR sec = r_section_s(fl, key);
 	if (!sec)
-		return nullptr;
+		return {};
 
 	ArchiveArrBase* arr = debug_mode()
 		? static_cast<ArchiveArrBase*>(archive_array_stream<archive, 1>::create(sec, fl, 0, true, sort_needed))
 		: static_cast<ArchiveArrBase*>(archive_array_stream<archive, 0>::create(sec, fl, 0, true, sort_needed));
 	arr->_key_format = value_key_format;
-	++arr->m_ref_count;
-	return reinterpret_cast<intrusive_ptr<archive_array_base<archive>>*>(arr);
+	return intrusive_ptr<archive_array_base<archive>>(arr);
 }
 
 template <typename Derived, typename Base>
-inline intrusive_ptr<archive_array_base<archive>>* archive_stream<Derived, Base>::r_array_i_s(u64 fl, const char* value_key_format, bool sort_needed)
+inline intrusive_ptr<archive_array_base<archive>> archive_stream<Derived, Base>::r_array_i_s(u64 fl, const char* value_key_format, bool sort_needed)
 {
 	ArchiveArrBase* arr = debug_mode()
 		? static_cast<ArchiveArrBase*>(archive_array_stream<archive, 1>::create(this, fl, 0, true, sort_needed))
 		: static_cast<ArchiveArrBase*>(archive_array_stream<archive, 0>::create(this, fl, 0, true, sort_needed));
 	arr->_key_format = value_key_format;
-	++arr->m_ref_count;
-	return reinterpret_cast<intrusive_ptr<archive_array_base<archive>>*>(arr);
+	return intrusive_ptr<archive_array_base<archive>>(arr);
 }
 
 template <typename Derived, typename Base>
@@ -522,7 +520,7 @@ inline u32 archive_stream<Derived, Base>::r_choose_array(u64 fl, const char* key
 }
 
 template <typename Derived, typename Base>
-inline u32 archive_stream<Derived, Base>::r_choose_array(u64 fl, const char* key, u_string* res, archive_def::array_item_type type)
+inline u32 archive_stream<Derived, Base>::r_choose_array(u64 fl, const char* key, u_string<32>* res, archive_def::array_item_type type)
 {
 	u_vector<str_shared> items;
 	const u32 count = r_choose_array(fl, key, &items, type);
@@ -550,7 +548,7 @@ inline void archive_stream<Derived, Base>::w_choose_array(u64 fl, const char* ke
 }
 
 template <typename Derived, typename Base>
-inline void archive_stream<Derived, Base>::w_choose_array(u64 fl, const char* key, const char* caption, const u_string val, u32 min_c, u32 max_c, archive_def::array_item_type type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>* cb, const intrusive_ptr<choose::fill_data>* data)
+inline void archive_stream<Derived, Base>::w_choose_array(u64 fl, const char* key, const char* caption, const u_string<32> val, u32 min_c, u32 max_c, archive_def::array_item_type type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>* cb, const intrusive_ptr<choose::fill_data>* data)
 {
 	u_vector<str_shared> items;
 	const char* s = val.c_str();
@@ -562,7 +560,7 @@ inline void archive_stream<Derived, Base>::w_choose_array(u64 fl, const char* ke
 			items.push_back(str_shared(s));
 			break;
 		}
-		u_string part;
+		u_string<32> part;
 		part.assign(s, comma);
 		items.push_back(str_shared(part.c_str()));
 		s = comma + 1;

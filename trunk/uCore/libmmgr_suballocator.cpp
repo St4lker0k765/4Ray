@@ -11,13 +11,13 @@ suballocator::suballocator(u32 memsize_) : memsize(memsize_)
 suballocator::~suballocator()
 {
 	for (void* pool : pools)
-		memory()->main_realloc(pool, 0, 0, "suballocator", false);
+		memory().main_realloc(pool, 0, 0, "suballocator", false);
 	pools.clear();
 }
 
 void suballocator::newpool()
 {
-	void* poolmem = memory()->main_realloc(nullptr, memsize, 0x80u, "suballocator", false);
+	void* poolmem = memory().main_realloc(nullptr, memsize, 0x80u, "suballocator", false);
 	R_ASSERT(poolmem);
 	tlsf_create_with_pool(poolmem, memsize);
 	pools.push_back(poolmem);

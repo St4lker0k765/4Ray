@@ -115,8 +115,157 @@ inline bool operator==(const u_alloc<_Ty>&, const u_alloc<_Other>&) noexcept { r
 template <class _Ty, class _Other>
 inline bool operator!=(const u_alloc<_Ty>&, const u_alloc<_Other>&) noexcept { return false; }
 
+class allocator_t {};
+
+UCORE_API void* u_abi_realloc(void* p, u64 size, u64 align);
+
+struct threading_rw_check
+{
+	struct state_holder
+	{
+		volatile long readers = 0;
+		volatile long writers = 0;
+		volatile long mt_writers = 0;
+	} _state;
+};
+
+// 2014 ABI-compatible vector (sizeof == 32) matching u_vector32 / u_vector16 mangling.
+template <typename T, typename Allocator = allocator_t, typename SizeType = u32>
+class u_vector_abi
+{
+public:
+	typedef T				value_type;
+	typedef Allocator		allocator_type;
+	typedef SizeType		size_type;
+	typedef T*				iterator;
+	typedef const T*		const_iterator;
+	typedef T&				reference;
+	typedef const T&		const_reference;
+
+	T*						_array = nullptr;
+	SizeType				_capacity = 0;
+	SizeType				_size = 0;
+	alignas(8) threading_rw_check _rw;
+
+	u_vector_abi() = default;
+
+	u_vector_abi(const u_vector_abi& other)
+	{
+		if (other._size)
+		{
+			reserve(other._size);
+			for (SizeType i = 0; i < other._size; ++i)
+				::new (static_cast<void*>(_array + i)) T(other._array[i]);
+			_size = other._size;
+		}
+	}
+
+	u_vector_abi& operator=(const u_vector_abi& other)
+	{
+		if (this != &other)
+		{
+			clear();
+			reserve(other._size);
+			for (SizeType i = 0; i < other._size; ++i)
+				::new (static_cast<void*>(_array + i)) T(other._array[i]);
+			_size = other._size;
+		}
+		return *this;
+	}
+
+	~u_vector_abi()
+	{
+		clear();
+		if (_array)
+		{
+			u_abi_realloc(_array, 0, alignof(T));
+			_array = nullptr;
+		}
+		_capacity = 0;
+	}
+
+	iterator begin() { return _array; }
+	iterator end() { return _array + _size; }
+	const_iterator begin() const { return _array; }
+	const_iterator end() const { return _array + _size; }
+	SizeType size() const { return _size; }
+	SizeType capacity() const { return _capacity; }
+	bool empty() const { return _size == 0; }
+	reference operator[](SizeType i) { return _array[i]; }
+	const_reference operator[](SizeType i) const { return _array[i]; }
+	reference front() { return _array[0]; }
+	const_reference front() const { return _array[0]; }
+	reference back() { return _array[_size - 1]; }
+	const_reference back() const { return _array[_size - 1]; }
+
+	void clear()
+	{
+		for (SizeType i = 0; i < _size; ++i)
+			_array[i].~T();
+		_size = 0;
+	}
+
+	void reserve(SizeType new_cap)
+	{
+		if (new_cap <= _capacity)
+			return;
+		T* new_arr = static_cast<T*>(u_abi_realloc(nullptr, static_cast<u64>(new_cap) * sizeof(T), alignof(T)));
+		for (SizeType i = 0; i < _size; ++i)
+		{
+			::new (static_cast<void*>(new_arr + i)) T(std::move(_array[i]));
+			_array[i].~T();
+		}
+		if (_array)
+			u_abi_realloc(_array, 0, alignof(T));
+		_array = new_arr;
+		_capacity = new_cap;
+	}
+
+	void push_back(const T& val)
+	{
+		if (_size >= _capacity)
+			reserve(_capacity ? static_cast<SizeType>(_capacity * 2) : static_cast<SizeType>(4));
+		::new (static_cast<void*>(_array + _size)) T(val);
+		++_size;
+	}
+
+	void resize(SizeType new_size)
+	{
+		if (new_size < _size)
+		{
+			for (SizeType i = new_size; i < _size; ++i)
+				_array[i].~T();
+			_size = new_size;
+		}
+		else if (new_size > _size)
+		{
+			reserve(new_size);
+			for (SizeType i = _size; i < new_size; ++i)
+				::new (static_cast<void*>(_array + i)) T();
+			_size = new_size;
+		}
+	}
+};
+
+template <typename T, typename Allocator = allocator_t, typename SizeType = u32>
+class u_vector32 : public u_vector_abi<T, Allocator, SizeType>
+{
+public:
+	using u_vector_abi<T, Allocator, SizeType>::u_vector_abi;
+};
+
+template <typename T, typename Allocator = allocator_t, typename SizeType = u16>
+class u_vector16 : public u_vector_abi<T, Allocator, SizeType>
+{
+public:
+	using u_vector_abi<T, Allocator, SizeType>::u_vector_abi;
+};
+
+static_assert(sizeof(u_vector32<int, allocator_t, u32>) == 32, "u_vector32 size must be 32");
+static_assert(sizeof(u_vector16<int, allocator_t, u16>) == 32, "u_vector16 size must be 32");
+
 // Engine vector wrapper adding 32-bit size() and explicit capacity-retention helpers.
-template <typename T, typename allocator = u_alloc<T>>
+template <typename T, typename allocator = u_alloc<T>, typename SizeType = void>
 class u_vector : public std::vector<T, allocator>
 {
 private:
@@ -178,9 +327,16 @@ public:
 	}
 };
 
+template <typename T, typename SizeType>
+class u_vector<T, allocator_t, SizeType> : public u_vector_abi<T, allocator_t, SizeType>
+{
+public:
+	using u_vector_abi<T, allocator_t, SizeType>::u_vector_abi;
+};
+
 // vector<bool> specializations
 template <>
-class u_vector<bool, u_alloc<bool>> : public std::vector<bool, u_alloc<bool>>
+class u_vector<bool, u_alloc<bool>, void> : public std::vector<bool, u_alloc<bool>>
 {
 private:
 	typedef std::vector<bool, u_alloc<bool>> inherited;
@@ -191,7 +347,7 @@ public:
 };
 
 template <typename allocator>
-class u_vector<bool, allocator> : public std::vector<bool, allocator>
+class u_vector<bool, allocator, void> : public std::vector<bool, allocator>
 {
 private:
 	typedef std::vector<bool, allocator> inherited;
@@ -319,7 +475,7 @@ DEFINE_VECTOR(BOOL, BOOLVec, BOOLIt);
 DEFINE_VECTOR(BOOL*, LPBOOLVec, LPBOOLIt);
 DEFINE_VECTOR(LPSTR, LPSTRVec, LPSTRIt);
 DEFINE_VECTOR(LPCSTR, LPCSTRVec, LPCSTRIt);
-DEFINE_VECTOR(u_string, SStringVec, SStringVecIt);
+DEFINE_VECTOR(u_string<32>, SStringVec, SStringVecIt);
 
 DEFINE_VECTOR(s8, S8Vec, S8It);
 DEFINE_VECTOR(s8*, LPS8Vec, LPS8It);

@@ -20,6 +20,7 @@ namespace vfs
 		protected:
 			str_shared _dir;
 			u_vector<str_shared> _masks;
+			u_vector16<str_shared, allocator_t, u16> _masks_abi;
 			u32 _flags = 0;
 			int _modified = 0;
 			u_vector<str_shared> _buffer;
@@ -31,9 +32,10 @@ namespace vfs
 			~filter();
 
 			const str_shared& dir() const { return _dir; }
-			const u_vector<str_shared>& masks() const { return _masks; }
+			const u_vector16<str_shared, allocator_t, u16>& masks() const { return _masks_abi; }
 
 			void set_modified(const str_shared* file);
+			int check_and_reset(u_vector16<str_shared, allocator_t, u16>* buffer);
 			bool check_and_reset(u_vector<str_shared>* buffer = nullptr);
 		};
 
@@ -87,6 +89,7 @@ namespace vfs
 
 	public:
 		path_notifier() = default;
+		path_notifier(const char* dir, int flags);
 		~path_notifier();
 
 		static path_notifier* instance() { return _instance; }

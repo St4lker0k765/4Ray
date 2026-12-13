@@ -1,6 +1,6 @@
 #pragma once
 
-class u_platform
+class UCORE_API u_platform
 {
 protected:
 	struct _features 

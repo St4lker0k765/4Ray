@@ -35,12 +35,51 @@ void progress_manager::unlock()
 	_items_lock.unlock();
 }
 
-u32 progress_manager::not_empty()
+int progress_manager::not_empty() const
 {
-	_items_lock.lock();
-	const u32 count = static_cast<u32>(_items.size());
-	_items_lock.unlock();
+	const_cast<threading::spin_lock&>(_items_lock).lock();
+	const int count = static_cast<int>(_items.size());
+	const_cast<threading::spin_lock&>(_items_lock).unlock();
 	return count;
+}
+
+progress_item::progress_item(const char* text, const char* info_str, float max)
+	: _max(max), _current(0.0f), _last_updated(0.0f), _text(text ? text : ""), _info(info_str ? info_str : ""), _canceled(0)
+{
+}
+
+progress_item::progress_item(const char* text, int max)
+	: progress_item(text, "", static_cast<float>(max))
+{
+}
+
+progress_item::progress_item(const char* text, u32 max)
+	: progress_item(text, "", static_cast<float>(max))
+{
+}
+
+progress_item::progress_item(const char* text, float max)
+	: progress_item(text, "", max)
+{
+}
+
+int progress_item::inc(const char* info_str)
+{
+	return update(_current + 1.0f, info_str);
+}
+
+int progress_item::info(const char* info_str)
+{
+	_info = info_str ? info_str : "";
+	return _canceled ? 0 : 1;
+}
+
+int progress_item::update(float current, const char* info_str)
+{
+	_current = current;
+	if (info_str)
+		_info = info_str;
+	return _canceled ? 0 : 1;
 }
 
 void progress_manager::on_update(const char* text, float max)

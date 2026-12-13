@@ -82,3 +82,22 @@ public:
 		return size() == base.size() && std::equal(begin(), end(), base.begin());
 	}
 };
+
+template <class T, int dim, typename SizeType = u32>
+class u_svector
+{
+public:
+	T array[dim];
+	SizeType count = 0;
+
+	u_svector() = default;
+	SizeType size() const { return count; }
+	void clear() { count = 0; }
+	void push_back(const T& v)
+	{
+		if (count < dim)
+			array[count++] = v;
+	}
+	T& operator[](SizeType i) { return array[i]; }
+	const T& operator[](SizeType i) const { return array[i]; }
+};

@@ -26,18 +26,20 @@ namespace urandom
 
 		inline static float max_f() { return 32767.0f; }
 		inline static void seed(volatile int val) { holdrand = val; }
-		simple(volatile int _seed) { holdrand = _seed; }
+		simple(volatile int _seed = 0) { holdrand = _seed; }
 	};
 
-	class normal : public simple
+	class UCORE_API normal : public simple
 	{
 	public:
-		inline static float f(float max)
+		normal(int seed = 0) : simple(seed) {}
+
+		float f(float max)
 		{
 			return simple::f() * max;
 		}
 
-		inline static float f(float min, float max)
+		float f(float min, float max)
 		{
 			return simple::f() * (max - min) + min;
 		}
@@ -66,7 +68,7 @@ namespace urandom
 
 		inline static float fs(float range)
 		{
-			return f(-range, range);
+			return simple::f() * (2.0f * range) - range;
 		}
 
 		inline static float fs(float range, float offs)
@@ -75,6 +77,6 @@ namespace urandom
 		}
 	};
 
-	class UCORE_API game : public simple {};
-	class UCORE_API primary : public simple {};
+	extern UCORE_API simple game;
+	extern UCORE_API simple primary;
 }

@@ -6,12 +6,12 @@ namespace vfs
 	struct internal_data
 	{
 		FILE* F;
-		u_string marker;
-		u_string id;
-		u_string branch_dir;
+		u_string<32> marker;
+		u_string<32> id;
+		u_string<32> branch_dir;
 		bool making_branch;
 		bool trace_allowed;
-		u_map<str_shared, u_map<u_string, bool>>* tr;
+		u_map<str_shared, u_map<u_string<32>, bool>>* tr;
 	};
 	extern internal_data Stream;
 
@@ -38,12 +38,14 @@ namespace vfs
 		void env(const char* name);
 		void file(const char* name);
 		// Builds full trace output path (<output_dir>logs\trace\<map>.trace) into result.
-		u_string file_name(u_string& result, const char* map);
-		// Builds relative trace path (logs\trace\<map>.trace) into result.
-		u_string file_name2(u_string& result, const char* map);
+		u_string<32> file_name(const char* map);
+		u_string<32> file_name(u_string<32>& result, const char* map);
+		u_string<32> file_name2(const char* map);
+		u_string<32> file_name2(u_string<32>& result, const char* map);
 		void font(const char* name);
 		void fxa(const char* name);
 		// Commits queued branch-trace resource copies and populates list.
+		void get_branch_files(u_vector<u_vector32<str_shared, allocator_t, u32>, allocator_t, u16>& list);
 		void get_branch_files(u_vector<str_shared>* list);
 		void group(const char* name);
 		// Logs a shared/identifier string of kind stype to the active trace stream.
@@ -58,7 +60,7 @@ namespace vfs
 		void motion(const char* name);
 		void motion_src(const char* name);
 		void music(const char* name);
-		void output_dir(str_shared dir);
+		void output_dir(const str_shared& dir);
 		str_shared output_dir();
 		void physx_cloth(const char* name);
 		void physx_model(const char* name);

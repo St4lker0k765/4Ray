@@ -323,7 +323,7 @@ void mem_debugger::dump_memory(u32 state_id, const char* filemask)
 
 	u64 memblock = 0;
 	u64 memsize = 0;
-	memory()->pools0info(&memblock, &memsize);
+	memory().pools0info(&memblock, &memsize);
 	std::snprintf(dest, sizeof(dest), "allocation count:%d, begin:%08X, end:%08X\n", count, static_cast<u32>(memblock), static_cast<u32>(memblock + memsize));
 	_write(hf, dest, static_cast<unsigned int>(std::strlen(dest)));
 
@@ -407,7 +407,7 @@ void mem_debugger::loss()
 			entry.desc = "unknown";
 
 		const u32 req_size = entry.size;
-		u32 block_size = static_cast<u32>(memory()->mblock_size(records[i].ptr, 0));
+		u32 block_size = static_cast<u32>(memory().mblock_size(records[i].ptr, 0));
 		if (block_size < req_size)
 			block_size = req_size;
 

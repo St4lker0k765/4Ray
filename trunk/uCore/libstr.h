@@ -3,6 +3,8 @@
 #include <cctype>
 #include <cstring>
 
+class str_shared;
+
 inline size_t sz_len(const char* S)
 {
 	return S ? strlen(S) : 0;
@@ -26,7 +28,7 @@ inline char* sz_ncpy(char* dest, rsize_t sz, const char* src, unsigned int count
 	return dest;
 }
 
-inline char* sz_trim(char* s)
+inline UCORE_API char* sz_trim(char* s)
 {
 	if (!s || !*s)
 		return s;
@@ -46,12 +48,12 @@ inline char* sz_trim(char* s)
 	return s;
 }
 
-inline u_string sz_trim(u_string src)
+inline u_string<32> sz_trim(u_string<32> src)
 {
 	return src.trim();
 }
 
-inline void sz_change_symbol(char* name, char src, char dst)
+inline UCORE_API void sz_change_symbol(char* name, char src, char dst)
 {
 	for (; *name; ++name)
 	{
@@ -70,7 +72,7 @@ inline const char* sz_chr(const char* S, char C)
 	return strchr(S, C);
 }
 
-inline const char* sz_item_pos(const char* src, u32 pos, char separator)
+inline UCORE_API const char* sz_item_pos(const char* src, u32 pos, char separator)
 {
 	const char* res = src;
 	u32 p = 0;
@@ -91,7 +93,7 @@ inline const char* sz_copy_first(const char* src, char* dst, rsize_t dst_sz, cha
 	return dst;
 }
 
-inline char* sz_item(const char* src, u32 index, char* dst, int dst_sz, char separator, const char* def, bool trim)
+inline UCORE_API char* sz_item(const char* src, int index, char* dst, int dst_sz, char separator, const char* def, bool trim)
 {
 	const char* ptr = sz_item_pos(src, index, separator);
 	if (ptr)
@@ -113,7 +115,7 @@ inline const char* sz_token_name(const u_token* tokens, int key)
 	return nullptr;
 }
 
-inline int sz_item_count(const char* src, char separator)
+inline UCORE_API int sz_item_count(const char* src, char separator)
 {
 	size_t cnt = 0;
 	if (src && src[0])
@@ -133,6 +135,30 @@ inline int sz_item_count(const char* src, char separator)
 	}
 	return static_cast<int>(cnt);
 }
+
+UCORE_API void sz_display_path(char* dst, size_t dst_sz, const char* src, u32 max_len, char sep);
+UCORE_API const char* sz_item_it(const char*& src, char sep, str_shared& dst, bool trim);
+UCORE_API const char* sz_item_it(const char*& src, char sep, char* dst, u32 dst_sz, bool trim);
+UCORE_API int sz_mb2wc(wchar_t* dst, size_t dst_sz, const char* src, size_t src_len, int codepage);
+UCORE_API int sz_wc2mb(char* dst, size_t dst_sz, const wchar_t* src, size_t src_len, int codepage);
+UCORE_API bool sz_pattern_match(const char* str, const char* pattern);
+UCORE_API char* __cdecl sz_printf(char* dst, size_t dst_sz, const char* format, ...);
+UCORE_API u_string<32> sz_replace_file_ext(const char* src, const char* ext);
+UCORE_API void sz_splitpath(const char* path, char* drive, u32 drive_sz, char* dir, u32 dir_sz, char* fname, u32 fname_sz, char* ext, u32 ext_sz);
+UCORE_API char* sz_timestamp(char* dst, u32 dst_sz);
+UCORE_API char* sz_trim_right(char* s);
+UCORE_API void wsz_replace(wchar_t* dst, wchar_t* src, size_t dst_sz, const wchar_t* what, wchar_t* with);
+
+UCORE_API u_string<32> sz_list_to_stream(const u_vector16<u_string<32>, allocator_t, u16>& list, char sep);
+UCORE_API u_string<32> sz_list_to_stream(const u_vector16<str_shared, allocator_t, u16>& list, char sep);
+UCORE_API u_string<32> sz_list_to_stream(const u_vector32<u_string<32>, allocator_t, u32>& list, char sep);
+UCORE_API u_string<32> sz_list_to_stream(const u_vector32<str_shared, allocator_t, u32>& list, char sep);
+
+UCORE_API void sz_stream_to_list(u_vector16<const char*, allocator_t, u16>& list, char* src, char sep);
+UCORE_API void sz_stream_to_list(u_vector16<u_string<32>, allocator_t, u16>& list, const char* src, char sep);
+UCORE_API void sz_stream_to_list(u_vector16<str_shared, allocator_t, u16>& list, const char* src, char sep);
+UCORE_API void sz_stream_to_list(u_vector32<u_string<32>, allocator_t, u32>& list, const char* src, char sep);
+UCORE_API void sz_stream_to_list(u_vector32<str_shared, allocator_t, u32>& list, const char* src, char sep);
 
 inline const char* sz_concat(char* dest, rsize_t dest_sz, const char* S1, const char* S2)
 {

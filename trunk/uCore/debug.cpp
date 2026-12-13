@@ -1,9 +1,7 @@
 #include "stdafx.h"
 #include "debug.h"
 
-void bugtrap_show();
 void bugtrap_message(const char* msg);
-void log_flush(str_shared* result);
 
 threading::mutex debug::MTX("debug");
 fastdelegate::FastDelegate0<void> debug::on_debug_break_cb_0;
@@ -21,7 +19,7 @@ void debug::fatal(const char* F, ...)
 	backend(reason, 0, 0, 0);
 }
 
-LPCSTR debug::error2string(DWORD code)
+u_string<32> debug::error2string(long code)
 {
 	LPCSTR				result	= 0;
 	static	string1024	desc_storage;
@@ -35,13 +33,33 @@ LPCSTR debug::error2string(DWORD code)
 		FormatMessageA	(FORMAT_MESSAGE_FROM_SYSTEM,0,code,0,desc_storage,sizeof(desc_storage)-1,0);
 		result			= desc_storage;
 	}
-	return		result	;
+	return		u_string<32>(result);
 }
 
 void debug::backend(const char* reason, const char* file, const char* func, int line)
 {
     MTX.lock();
     rlog("! [STOP] file '%s', function '%s', line %d.\n***Reason***: %s", file, func, line, reason);
+
+    void* frames[20]{};
+    const USHORT nframes = CaptureStackBackTrace(0, 20, frames, nullptr);
+    for (USHORT i = 0; i < nframes; ++i)
+    {
+        HMODULE mod = nullptr;
+        char mname[MAX_PATH]{};
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            static_cast<LPCSTR>(frames[i]), &mod) && mod)
+        {
+            GetModuleFileNameA(mod, mname, MAX_PATH);
+            const char* base = strrchr(mname, '\\');
+            rlog("  #%02u %s + 0x%llX", i, base ? (base + 1) : mname,
+                static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(frames[i]) - reinterpret_cast<uintptr_t>(mod)));
+        }
+        else
+        {
+            rlog("  #%02u %p", i, frames[i]);
+        }
+    }
  
     string4096 temp;
     if (file && func && line)
@@ -81,8 +99,7 @@ void debug::backend(const char* reason, const char* file, const char* func, int 
         sprintf_s(temp, sizeof(temp), "! [STOP] level '%s'.\n***Reason***: %s", value, reason);
     }
     bugtrap_message(temp);
-    str_shared result;
-    log_flush(&result);
+    str_shared result = log_flush();
 
     if (on_debug_break_cb_0)
         on_debug_break_cb_0();
@@ -101,13 +118,12 @@ void debug::backend(const char* reason, const char* file, const char* func, int 
     MTX.unlock();
 }
 
-void debug::error(DWORD hr, const char* expr, const char* file, const char* func, int line)
+void debug::error(long hr, const char* expr, const char* file, const char* func, int line)
 {
     string4096 reason;
 
-    u_string result;
-    LPCSTR buf = error2string(hr);
-    sprintf_s(reason, sizeof(reason), "*** API-failure ***\n%s\nExpression: %s", buf, expr);
+    u_string<32> result = error2string(hr);
+    sprintf_s(reason, sizeof(reason), "*** API-failure ***\n%s\nExpression: %s", result.c_str(), expr);
     backend(reason, file, func, line);
 }
 

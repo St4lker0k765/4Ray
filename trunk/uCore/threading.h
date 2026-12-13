@@ -2,29 +2,28 @@
 
 namespace threading
 {
-	class mutex
+	class UCORE_API mutex
 	{
 	protected:
-		LPCRITICAL_SECTION _os;
+		CRITICAL_SECTION _os;
 		const char* _name;
 	public:
 		mutex(const char* name);
 		mutex() : mutex(__FUNCTION__) {}
-		virtual ~mutex();
+		~mutex();
 
 		void lock();
 		bool trylock();
 		void unlock();
 	};
-	class spin_lock
+	class UCORE_API spin_lock
 	{
 	protected:
 		volatile int _lock = 0;
 	public:
 		spin_lock();
-		~spin_lock() {}
-		// Names for debug?
-		spin_lock(const char* __formal) {}
+		~spin_lock();
+		spin_lock(const char* name);
 
 		bool check_lock(u32 value);
 		void lock();
@@ -32,7 +31,7 @@ namespace threading
 		bool trylock();
 		void unlock();
 	};
-	class semaphore
+	class UCORE_API semaphore
 	{
 	protected:
 		void* _os;
@@ -40,12 +39,12 @@ namespace threading
 		semaphore();
 		~semaphore();
 
-		bool signal();
-		bool signal(long cnt);
-		bool wait();
+		int signal();
+		int signal(unsigned int cnt);
+		int wait() const;
 		bool trywait(u32 multiply);
 	};
-	class tls
+	class UCORE_API tls
 	{
 	protected:
 		u32 _index = -1;
@@ -56,7 +55,38 @@ namespace threading
 		bool valid();
 		void* value();
 	};
-	void yield(u32 ms);
-	void _initialize_fpu();
-	void _initialize_cpu_thread();
+	UCORE_API void yield(u32 ms);
+	UCORE_API void _initialize_fpu();
+	UCORE_API void _initialize_cpu_thread();
+	UCORE_API void name(const char* thread_name);
+	UCORE_API size_t spawn(int realtime, fastdelegate::FastDelegate<void(void*)> func, const char* thread_name, u32 stack_size, void* arg);
+
+	extern UCORE_API spin_lock thread_check_lock;
+
+	struct UCORE_API sectionprofiler
+	{
+		void commit();
+	};
+	UCORE_API sectionprofiler& profiler();
+
+	class UCORE_API skip_dbg_lock
+	{
+	public:
+		skip_dbg_lock();
+		~skip_dbg_lock();
+	};
+};
+
+struct UCORE_API thread_check_first_usage
+{
+	u32 _tid = 0;
+	thread_check_first_usage();
+	thread_check_first_usage(const thread_check_first_usage&);
+	thread_check_first_usage& operator=(const thread_check_first_usage&);
+	void validate() const;
+};
+
+struct UCORE_API thread_check_first_usage_nolock
+{
+	thread_check_first_usage_nolock();
 };

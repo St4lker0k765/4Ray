@@ -4,7 +4,7 @@
 
 #pragma comment(lib, "rpcrt4.lib")
 
-guid generate_guid()
+UCORE_API guid generate_guid()
 {
 	GUID raw{};
 	const RPC_STATUS st = UuidCreate(&raw);
@@ -110,7 +110,7 @@ fail:
 	return GUID{};
 }
 
-void guid2str(const guid& g, u_string& result)
+UCORE_API void guid2str(const guid& g, u_string<32>& result)
 {
 	GUID raw{};
 	std::memcpy(&raw, g.data, sizeof(raw));
@@ -119,14 +119,14 @@ void guid2str(const guid& g, u_string& result)
 	result.assign(buf, std::strlen(buf));
 }
 
-void guid2str(const guid& g, char* str, u32 str_size)
+UCORE_API void guid2str(const guid& g, char* str, u32 str_size)
 {
 	GUID raw{};
 	std::memcpy(&raw, g.data, sizeof(raw));
 	u_guid_to_string(raw, str, str_size);
 }
 
-bool str2guid(const char* s, guid& g)
+UCORE_API bool str2guid(const char* s, guid& g)
 {
 	const GUID raw = u_guid_from_string(s);
 	std::memcpy(g.data, &raw, sizeof(g.data));

@@ -218,8 +218,8 @@ public:
 
 	__forceinline SelfRef random_dir()
 	{
-		z = std::cos(urandom::normal::f(PI));
-		const T a = static_cast<T>(urandom::normal::f(PI_MUL_2));
+		z = std::cos(urandom::primary.f() * PI);
+		const T a = static_cast<T>(urandom::primary.f() * PI_MUL_2);
 		const T r = static_cast<T>(std::sqrt(static_cast<T>(1) - z * z));
 		const T sa = static_cast<T>(std::sin(a));
 		const T ca = static_cast<T>(std::cos(a));
@@ -232,7 +232,7 @@ public:
 	{
 		Self rnd;
 		rnd.random_dir();
-		mad(ConeAxis, rnd, static_cast<T>(urandom::normal::f(std::tan(ConeAngle))));
+		mad(ConeAxis, rnd, static_cast<T>(urandom::primary.f() * std::tan(ConeAngle)));
 		normalize();
 		return *this;
 	}
@@ -248,7 +248,7 @@ public:
 	__forceinline SelfRef random_point(T r)
 	{
 		random_dir();
-		mul(static_cast<T>(urandom::normal::f(static_cast<float>(r))));
+		mul(static_cast<T>(urandom::primary.f() * static_cast<float>(r)));
 		return *this;
 	}
 
