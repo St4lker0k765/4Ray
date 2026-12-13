@@ -676,3 +676,15 @@ _vector* _vector::random_point_box(const _vector* box_size, urandom::simple* R)
 	z = rz * (box_size->z * 2.0f) - box_size->z;
 	return this;
 }
+
+UCORE_API Fmatrix Fidentity = []() {
+	Fmatrix m{};
+	m.identity();
+	return m;
+}();
+
+UCORE_API Dmatrix Didentity = []() {
+	Dmatrix m{};
+	m.identity();
+	return m;
+}();

@@ -3,6 +3,24 @@
 class archive_def
 {
 public:
+	enum access_mode : u32
+	{
+		read = 0,
+		write = 1,
+		invalid = 255,
+	};
+
+	enum emode : u8
+	{
+		emode_debug = 1,
+		emode_editor = 2,
+		emode_stable = 4,
+		emode_plain = 8,
+		emode_no_sections = 16,
+		emode_multi_chunk = 32,
+		emode_maxbyte = 255,
+	};
+
 	enum array_item_type : u32
 	{
 		ait_custom = 0,

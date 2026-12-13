@@ -79,6 +79,17 @@ typedef	char	string_path	[_MAX_PATH];
 struct guid
 {
 	u8 data[16];
+
+	static const guid& zero()
+	{
+		static const guid z{};
+		return z;
+	}
+
+	bool operator!=(const guid& other) const
+	{
+		return std::memcmp(data, other.data, sizeof(data)) != 0;
+	}
 };
 
 #endif

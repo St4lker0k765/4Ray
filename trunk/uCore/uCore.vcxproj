@@ -118,8 +118,9 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>winmm.lib;dbghelp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>winmm.lib;dbghelp.lib;BugTrapD-x64.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ImportLibrary>$(SolutionDir)..\build\lib\$(Platform)\$(Configuration)\$(TargetName).lib</ImportLibrary>
+      <AdditionalLibraryDirectories>$(SolutionDir)..\build\lib\$(Platform)\$(Configuration);$(ProjectDir)..\..\build\lib\$(Platform)\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -136,8 +137,9 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>winmm.lib;dbghelp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>winmm.lib;dbghelp.lib;BugTrap-x64.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ImportLibrary>$(SolutionDir)..\build\lib\$(Platform)\$(Configuration)\$(TargetName).lib</ImportLibrary>
+      <AdditionalLibraryDirectories>$(SolutionDir)..\build\lib\$(Platform)\$(Configuration);$(ProjectDir)..\..\build\lib\$(Platform)\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -175,6 +177,7 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="libstr.cpp" />
+    <ClCompile Include="libvector.cpp" />
     <ClCompile Include="log.cpp" />
     <ClCompile Include="progress_manager.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -254,6 +257,7 @@
     <ClInclude Include="libvec2.h" />
     <ClInclude Include="libvec3.h" />
     <ClInclude Include="libvec4.h" />
+    <ClInclude Include="libvector.hpp" />
     <ClInclude Include="log.h" />
     <ClInclude Include="memmove.h" />
     <ClInclude Include="progress_item.h" />

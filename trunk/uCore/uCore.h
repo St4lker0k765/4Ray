@@ -95,6 +95,8 @@ public:
 
 	str_shared menu_level(str_shared* result);
 	char* params();
+	const u_string& root() const { return content_root; }
+	bool is_io_log() const { return io_log; }
 
 	void set_build_key_2033();
 	void set_build_key_2034();

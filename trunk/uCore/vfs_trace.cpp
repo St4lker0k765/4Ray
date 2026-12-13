@@ -387,3 +387,80 @@ void vfs::tracer::video(const char* name)
 {
 	trace_resource(_enabled, _types[rt_video], rt_video, name);
 }
+
+namespace
+{
+	threading::mutex s_log_res_mutex("vfs_log_res");
+	threading::mutex s_files_to_copy_mutex("vfs_files_to_copy");
+	u_vector<str_shared> s_files_to_copy;
+}
+
+void vfs::log_file(const char* type, const char* name)
+{
+	if (Stream.F)
+	{
+		fprintf(Stream.F, "%s\t%s\t%s\t%s\t%s\n", Stream.marker.c_str(), Stream.id.c_str(), type, name, "");
+	}
+}
+
+void vfs::log_resource(const str_shared* type, const char* name, bool force_trace_allowed, const char* info)
+{
+	if (!name || !*name)
+		return;
+
+	char info_buf[4096]{};
+	if (info)
+		sz_cpy(info_buf, sizeof(info_buf), info);
+
+	if (Stream.F)
+	{
+		const char* type_str = (type && type->c_str()) ? type->c_str() : "";
+		fprintf(Stream.F, "%s\t%s\t%s\t%s\t%s\n", Stream.marker.c_str(), Stream.id.c_str(), type_str, name, info_buf);
+	}
+
+	if (Stream.tr && type)
+	{
+		s_log_res_mutex.lock();
+		auto type_it = Stream.tr->find(*type);
+		const u_string key(name);
+		if (type_it != Stream.tr->end() && type_it->second.find(key) != type_it->second.end())
+		{
+			s_log_res_mutex.unlock();
+			return;
+		}
+
+		if (force_trace_allowed || Stream.trace_allowed)
+		{
+			(*Stream.tr)[*type][key] = true;
+		}
+		else
+		{
+			const char* type_str = type->c_str() ? type->c_str() : "";
+			rlog("log_resource is not allowed right now for type [%s] name [%s]", type_str, name);
+			debug::fail("false", "invalid call of log_resource, see rlog for details", name, __FILE__, __FUNCTION__, __LINE__);
+		}
+		s_log_res_mutex.unlock();
+	}
+}
+
+void vfs::copy_resource(resourse_type /*type*/, const char* res_name)
+{
+	if (!Stream.making_branch || !res_name)
+		return;
+
+	s_files_to_copy_mutex.lock();
+	const str_shared name(res_name);
+	if (std::find(s_files_to_copy.begin(), s_files_to_copy.end(), name) == s_files_to_copy.end())
+		s_files_to_copy.push_back(name);
+	s_files_to_copy_mutex.unlock();
+}
+
+void vfs::commit_copying(u_vector<str_shared>* list)
+{
+	if (!list)
+		return;
+
+	s_files_to_copy_mutex.lock();
+	list->swap(s_files_to_copy);
+	s_files_to_copy_mutex.unlock();
+}

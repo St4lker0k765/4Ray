@@ -62,6 +62,13 @@ namespace vfs
 		u64 size;
 		u32 attrib;
 	};
+	struct iterator_file
+	{
+		string_path name{};
+		s64 time_write = 0;
+		s64 size = 0;
+		u32 attrib = 0;
+	};
 	// Appends a Win32 filter pair ("info (ext)\0ext\0") at *dst and accumulates ext into exts.
 	void add_extension(char** dst, string1024* exts, const char* info, char* ext);
 	u_string append_name_prefix(u_string result, const char* fn);

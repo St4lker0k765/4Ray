@@ -179,14 +179,14 @@ void logger::flush_to_hdd()
         }
 
         lock();
-        vfs::iwriter* f;
-        vfs::wopen_os(f, fname.c_str());
+        vfs::iwriter* f = vfs::wopen_os(nullptr, fname.c_str());
         if (f)
         {
             for (int i = 0; i < strings.size(); i++)
             {
                 f->w_string(strings[i].c_str());
             }
+            delete f;
         }
         unlock();
     }

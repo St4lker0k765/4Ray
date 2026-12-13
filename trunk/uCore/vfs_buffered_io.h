@@ -1,0 +1,55 @@
+#pragma once
+
+namespace vfs
+{
+	class UCORE_API base_buffered_file
+	{
+	protected:
+		str_shared fn;
+		void* handle = nullptr;
+		u32 buffer_size = 0;
+		u8* buffer = nullptr;
+		u32 offset = 0;
+		u32 w_offset = 0;
+		u32 f_offset = 0;
+		u32 f_size = 0;
+
+		explicit base_buffered_file(const str_shared& fname) : fn(fname) {}
+
+	public:
+		base_buffered_file(const base_buffered_file&) = default;
+		~base_buffered_file() = default;
+
+		u32 tell() const { return offset; }
+		u32 length() const { return f_size; }
+		int elapsed() const { return static_cast<int>(f_size - offset); }
+		int eof() const { return offset >= f_size; }
+	};
+
+	class UCORE_API sb_file : public base_buffered_file
+	{
+	protected:
+		int buffer_mine = 0;
+		int _not_packaged = 0;
+
+		void IO();
+
+	public:
+		sb_file(const str_shared& fname, u32 bufsize, u8* buf, int not_packaged);
+		sb_file(const sb_file&) = default;
+		~sb_file();
+
+		void seek(u32 offset_from_the_beginning)
+		{
+			R_ASSERT(offset_from_the_beginning <= f_size);
+			offset = offset_from_the_beginning;
+		}
+
+		void advance(u32 size)
+		{
+			seek(offset + size);
+		}
+
+		void read(void* dest, u32 size);
+	};
+}
