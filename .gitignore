@@ -14,6 +14,7 @@ ipch/
 *.VC.VC.opendb
 *.aps
 *.cache
+*.log
 *.AssemblyAttributes.cs
 
 build/
