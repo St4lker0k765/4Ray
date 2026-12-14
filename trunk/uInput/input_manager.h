@@ -45,84 +45,7 @@ enum
 #define X_RIGHT_TRIGGER COUNT_KEYBOARD + 16
 
 #include <dinput.h>
-u_token key_names[] =
-{
-	{ "kESCAPE",			DIK_ESCAPE		},	{ "k1",					DIK_1			},
-	{ "k2",					DIK_2			},	{ "k3",					DIK_3			},
-	{ "k4",					DIK_4			},	{ "k5",					DIK_5			},
-	{ "k6",					DIK_6			},	{ "k7",					DIK_7			},
-	{ "k8",					DIK_8			},	{ "k9",					DIK_9			},
-	{ "k0",					DIK_0			},	{ "kMINUS",				DIK_MINUS		},
-	{ "kEQUALS",			DIK_EQUALS		},	{ "kBACK",				DIK_BACK		},
-	{ "kTAB",				DIK_TAB 		},	{ "kQ",					DIK_Q			},
-	{ "kW",					DIK_W			},	{ "kE",					DIK_E			},
-	{ "kR",					DIK_R			},	{ "kT",					DIK_T			},
-	{ "kY",					DIK_Y			},	{ "kU",					DIK_U			},
-	{ "kI",					DIK_I			},	{ "kO",					DIK_O			},
-	{ "kP",					DIK_P			},	{ "kLBRACKET",			DIK_LBRACKET	},
-	{ "kRBRACKET",			DIK_RBRACKET	},	{ "kRETURN",			DIK_RETURN		},
-	{ "kLCONTROL",			DIK_LCONTROL	},	{ "kA",					DIK_A			},
-	{ "kS",					DIK_S			},	{ "kD",					DIK_D			},
-	{ "kF",					DIK_F			},	{ "kG",					DIK_G			},
-	{ "kH",					DIK_H			},	{ "kJ",					DIK_J			},
-	{ "kK",					DIK_K			},	{ "kL",					DIK_L			},
-	{ "kSEMICOLON",			DIK_SEMICOLON	},	{ "kAPOSTROPHE",		DIK_APOSTROPHE	},
-	{ "kGRAVE",				DIK_GRAVE		},	{ "kLSHIFT",	 		DIK_LSHIFT		},
-	{ "kBACKSLASH",			DIK_BACKSLASH	},	{ "kZ",					DIK_Z			},
-	{ "kX",					DIK_X			},	{ "kC",					DIK_C			},
-	{ "kV",					DIK_V			},	{ "kB",					DIK_B			},
-	{ "kN",					DIK_N			},	{ "kM",					DIK_M			},
-	{ "kCOMMA",				DIK_COMMA		},	{ "kPERIOD",			DIK_PERIOD		},
-	{ "kSLASH",				DIK_SLASH		},	{ "kRSHIFT",			DIK_RSHIFT		},
-	{ "kMULTIPLY",			DIK_MULTIPLY	},	{ "kLMENU",				DIK_LMENU		},
-	{ "kSPACE",				DIK_SPACE		},	{ "kCAPITAL",			DIK_CAPITAL		},
-	{ "kF1",				DIK_F1			},	{ "kF2",				DIK_F2			},
-	{ "kF3",				DIK_F3			},	{ "kF4",				DIK_F4			},
-	{ "kF5",				DIK_F5			},	{ "kF6",				DIK_F6			},
-	{ "kF7",				DIK_F7			},	{ "kF8",				DIK_F8			},
-	{ "kF9",				DIK_F9			},	{ "kF10",				DIK_F10			},
-	{ "kNUMLOCK",			DIK_NUMLOCK		},	{ "kSCROLL",			DIK_SCROLL		},
-	{ "kNUMPAD7",			DIK_NUMPAD7		},	{ "kNUMPAD8",			DIK_NUMPAD8		},
-	{ "kNUMPAD9",			DIK_NUMPAD9		},	{ "kSUBTRACT",			DIK_SUBTRACT	},
-	{ "kNUMPAD4",			DIK_NUMPAD4		},	{ "kNUMPAD5",			DIK_NUMPAD5		},
-	{ "kNUMPAD6",			DIK_NUMPAD6		},	{ "kADD",				DIK_ADD			},
-	{ "kNUMPAD1",			DIK_NUMPAD1		},	{ "kNUMPAD2",			DIK_NUMPAD2		},
-	{ "kNUMPAD3",			DIK_NUMPAD3		},	{ "kNUMPAD0",			DIK_NUMPAD0		},
-	{ "kDECIMAL",			DIK_DECIMAL		},	{ "kF11",				DIK_F11			},
-	{ "kF12",				DIK_F12			},	{ "kF13",				DIK_F13			},
-	{ "kF14",				DIK_F14			},	{ "kF15",				DIK_F15			},
-	{ "kKANA",				DIK_KANA		},	{ "kCONVERT",			DIK_CONVERT		},
-	{ "kNOCONVERT",			DIK_NOCONVERT	},	{ "kYEN",				DIK_YEN			},
-	{ "kNUMPADEQUALS",		DIK_NUMPADEQUALS},	{ "kCIRCUMFLEX",		DIK_CIRCUMFLEX	},
-	{ "kAT",				DIK_AT			},	{ "kCOLON",				DIK_COLON		},
-	{ "kUNDERLINE",			DIK_UNDERLINE	},	{ "kKANJI",				DIK_KANJI		},
-	{ "kSTOP",				DIK_STOP		},	{ "kAX",				DIK_AX			},
-	{ "kUNLABELED",			DIK_UNLABELED	},	{ "kNUMPADENTER",		DIK_NUMPADENTER	},
-	{ "kRCONTROL",			DIK_RCONTROL	},	{ "kNUMPADCOMMA",		DIK_NUMPADCOMMA	},
-	{ "kDIVIDE",			DIK_DIVIDE		},	{ "kSYSRQ",				DIK_SYSRQ		},
-	{ "kRMENU",				DIK_RMENU		},	{ "kHOME",				DIK_HOME		},
-	{ "kUP",				DIK_UP			},	{ "kPRIOR",				DIK_PRIOR		},
-	{ "kLEFT",				DIK_LEFT		},	{ "kRIGHT",				DIK_RIGHT		},
-	{ "kEND",				DIK_END			},	{ "kDOWN",				DIK_DOWN		},
-	{ "kNEXT",				DIK_NEXT		},	{ "kINSERT",			DIK_INSERT		},
-	{ "kDELETE",			DIK_DELETE		},	{ "kLWIN",				DIK_LWIN		},
-	{ "kRWIN",				DIK_RWIN		},	{ "kAPPS",				DIK_APPS		},
-	{ "kPAUSE",				DIK_PAUSE		},	{ "mouse0",				MOUSE_0			},
-	{ "mouse1",				MOUSE_1			},	{ "mouse2",				MOUSE_2			},
-	{ "mouse3",				MOUSE_3			},	{ "mouse4",				MOUSE_4			},
-	{ "mouse5",				MOUSE_5			},	{ "mouse6",				MOUSE_6			},
-	{ "mouse7",				MOUSE_7			},	{ "kinect_go_back",		KINECT_GO_BACK	},
-	{ "kinect_pause",		KINECT_PAUSE	},	{ "kinect_play", 		KINECT_PLAY		},
-	{ "x_dpad_up",			X_DPAD_UP		},	{ "x_dpad_down", 		X_DPAD_DOWN		},
-	{ "x_dpad_left",		X_DPAD_LEFT		},	{ "x_dpad_right", 		X_DPAD_RIGHT	},
-	{ "x_start",			X_START			},	{ "x_back", 			X_BACK			},
-	{ "x_left_thumb",		X_LEFT_THUMB	},	{ "x_right_thumb",		X_RIGHT_THUMB	},
-	{ "x_left_shoulder",	X_LEFT_SHOULDER	},	{ "x_right_shoulder", 	X_RIGHT_SHOULDER},
-	{ "x_a",				X_A				},	{ "x_b", 				X_B				},
-	{ "x_x",				X_X				},	{ "x_y", 				X_Y				},
-	{ "x_left_trigger",		X_LEFT_TRIGGER	},	{ "x_right_trigger", 	X_RIGHT_TRIGGER	},
-	{ NULL, 				0				}
-};
+extern u_token key_names[];
 
 class UINPUT_API cinput_manager_core : public uinput::manager
 {
@@ -139,7 +62,7 @@ protected:
 	svector<int, COUNT_BUTTONS> _key_binding;
 	svector<bool, COUNT_BUTTONS> _key_state;
 
-	u_vector<cinput_manager_core::receiver_p> _receivers;
+	u_vector16<cinput_manager_core::receiver_p> _receivers;
 	u64 _active_gamepad;
 	bool _allow_option_vibration;
 	bool _gamepad_connected;
@@ -179,7 +102,7 @@ public:
 	virtual void on_app_activate();
 	virtual void on_app_deactivate();
 
-	void set_action_names(u_token* actions);
+	virtual void set_action_names(u_token* actions);
 	u_token* get_action_names();
 	u_token* get_key_names();
 	void restore_active_state(const u32, int, const int*);
@@ -189,10 +112,10 @@ public:
 	const char* id_to_action(const int);
 	const char* id_to_key(const int);
 	virtual const char* get_input_locale();
-	virtual void get_key_name(u32, bool, wchar_t*);
+	virtual void get_key_name(const u32 id, bool current_locale, wchar_t* Buffer);
 	const int* get_bindings(u32*);
-	u32 get_binding(int s, const bool gamepad);
-	void bind_action(u32 key, int action);
+	virtual u32 get_binding(int s, const bool gamepad);
+	virtual void bind_action(u32 key, int action);
 	void unbind_action(int, bool);
 	void unbind_all();
 	u32 find_action_bind(int, bool);

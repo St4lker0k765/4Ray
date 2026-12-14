@@ -37,6 +37,22 @@ void cinput_manager_xbox::gamepad_connected(bool v)
 	}
 }
 
+float update_xbox360joy(int value, int deadzone)
+{
+    float res = 0.0;
+    if (value > deadzone)
+        res = (value - deadzone) / (32767 - deadzone);
+
+    if (value < -deadzone)
+        res = (value + deadzone) / (32767 - deadzone);
+
+    return fmaxf(fminf(res * 1.010101, 1.0), -1.0);
+}
+
+float update_xbox360trig(u8 value)
+{
+    return value / 255;
+}
 void cinput_manager_xbox::update_xbox360ctrl()
 {
     u8 i = 0;
@@ -54,7 +70,6 @@ void cinput_manager_xbox::update_xbox360ctrl()
         _XINPUT_STATE state;
         state.dwPacketNumber = 0;
         state.Gamepad.sThumbLX = 0;
-    LABEL_12:
 
         gamepad_connected(!XInputGetState(_active_gamepad, &state));
         if (_gamepad_connected)
@@ -168,21 +183,4 @@ void cinput_manager_xbox::update_xbox360ctrl()
         _resend_all_controls = false;
         return;
     }
-}
-
-float update_xbox360joy(int value, int deadzone)
-{
-    float res = 0.0;
-    if (value > deadzone)
-        res = (value - deadzone) / (32767 - deadzone);
-
-    if (value < -deadzone)
-        res = (value + deadzone) / (32767 - deadzone);
-
-    return fmaxf(fminf(res * 1.010101, 1.0), -1.0);
-}
-
-float update_xbox360trig(u8 value)
-{
-    return value/255;
 }

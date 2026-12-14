@@ -18,7 +18,7 @@ public:
 
 	virtual void _initialize(uinput::configuration* config);
 	virtual const char* get_input_locale();
-	virtual void get_key_name(u32 id, bool current_locale, wchar_t* buffer);
+	virtual void get_key_name(const u32 id, bool current_locale, wchar_t* buffer);
 	virtual u32 get_shift_state();
 	virtual void on_app_activate();
 	virtual void on_app_deactivate();

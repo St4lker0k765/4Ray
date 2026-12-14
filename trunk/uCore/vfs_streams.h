@@ -495,7 +495,7 @@ namespace vfs
 			{
 				f_name = name;
 				vfs::path_build_os(f_name.c_str());
-				hf = _open(f_name.c_str(), _O_WRONLY | _O_CREAT | _O_TRUNC | _O_BINARY, _S_IREAD | _S_IWRITE);
+				_sopen_s(&hf, f_name.c_str(), _O_WRONLY | _O_CREAT | _O_TRUNC | _O_BINARY, _SH_DENYNO, _S_IREAD | _S_IWRITE);
 			}
 		}
 		virtual ~file_writer()

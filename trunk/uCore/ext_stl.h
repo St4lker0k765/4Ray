@@ -245,6 +245,19 @@ public:
 			_size = new_size;
 		}
 	}
+	void erase(SizeType id)
+	{
+		std::move(_array + id + 1, _array + _size, _array + id);
+		--_size;
+	}
+	void erase(iterator it) { erase(static_cast<SizeType>(it - begin())); }
+	void insert(SizeType id, const_reference V)
+	{
+		std::move_backward(_array + id, _array + _size, _array + _size + 1);
+		_array[id] = V;
+		++_size;
+	}
+	void insert(iterator it, const_reference V) { insert(static_cast<SizeType>(it - begin()), V); }
 };
 
 template <typename T, typename Allocator = allocator_t, typename SizeType = u32>

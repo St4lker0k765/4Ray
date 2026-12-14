@@ -13,5 +13,5 @@ cinput_manager_core* uinput::create(uinput::configuration* config)
 void uinput::destroy()
 {
     input_manager_impl->_destroy();
-    delete input_manager_impl;
+    u_delete(input_manager_impl);
 }

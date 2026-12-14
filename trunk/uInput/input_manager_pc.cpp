@@ -258,7 +258,7 @@ void cinput_manager_pc::on_app_deactivate()
     memset(_offs.begin(), 0, sizeof(u32) * _offs.size());
 }
 
-void cinput_manager_pc::get_key_name(u32 id, bool current_locale, wchar_t* buffer)
+void cinput_manager_pc::get_key_name(const u32 id, bool current_locale, wchar_t* buffer)
 {
     DIPROPSTRING keyname;
     keyname.diph.dwSize = sizeof(DIPROPSTRING);

@@ -1,5 +1,6 @@
 #include "input_manager.h"
 #include <xinput.h>
+#pragma comment(lib, "xinput9_1_0")
 
 class UINPUT_API cinput_manager_xbox : public cinput_manager_core
 {

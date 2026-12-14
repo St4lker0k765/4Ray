@@ -12,6 +12,17 @@ namespace uinput
 		bool init_xbox;
 		bool exclusive;
 	};
+	struct receiver
+	{
+		virtual void r_on_key_press(int action, int key, int state, bool resending) {}
+		virtual void r_on_key_release(int action, int key, int state, bool resending) {}
+		virtual void r_on_key_hold(int action, int key, int state) {}
+		virtual void r_on_mouse_move(float x, float y, int z) {}
+		virtual void r_on_pad(float lx, float ly, float rx) {}
+		virtual int r_filter_keys(int action, int key) { return 0; }
+		virtual void r_on_capture() {}
+		virtual void r_on_release() {}
+	};
 	struct manager
 	{
 		virtual void _initialize(uinput::configuration* config) = 0;
@@ -30,7 +41,7 @@ namespace uinput
 		virtual bool update(bool* any_input) = 0;
 		virtual void on_app_activate() = 0;
 		virtual void on_app_deactivate() = 0;
-		virtual void set_action_names(const u_token* actions) = 0;
+		virtual void set_action_names(u_token* actions) = 0;
 		virtual const u_token* get_action_names() = 0;
 		virtual const u_token* get_key_names() = 0;
 		virtual void restore_active_state(const u32 size, int state, const int* bindings) = 0;
@@ -39,10 +50,10 @@ namespace uinput
 		virtual const char* id_to_action(const int) = 0;
 		virtual const char* id_to_key(const int) = 0;
 		virtual const char* get_input_locale() = 0;
-		virtual void get_key_name(const int, bool, wchar_t*) = 0;
+		virtual void get_key_name(const u32, bool, wchar_t*) = 0;
 		virtual const int* get_bindings(u32*) = 0;
-		virtual u32 get_binding(int, const int) = 0;
-		virtual void bind_action(int, int) = 0;
+		virtual u32 get_binding(int, const bool) = 0;
+		virtual void bind_action(u32, int) = 0;
 		virtual void unbind_action(int, bool) = 0;
 		virtual void unbind_all() = 0;
 		virtual u32 find_action_bind(int, bool) = 0;
@@ -71,17 +82,6 @@ namespace uinput
 		virtual int e_vk_remap(int key) = 0;
 		virtual bool gamepad_connected() = 0;
 		virtual bool gamepad_mode() = 0;
-	};
-	struct receiver
-	{
-		virtual void r_on_key_press(int action, int key, int state, bool resending) {}
-		virtual void r_on_key_release(int action, int key, int state, bool resending) {}
-		virtual void r_on_key_hold(int action, int key, int state) {}
-		virtual void r_on_mouse_move(float x, float y, int z) {}
-		virtual void r_on_pad(float lx, float ly, float rx) {}
-		virtual int r_filter_keys(int action, int key) { return 0; }
-		virtual void r_on_capture() {}
-		virtual void r_on_release() {}
 	};
 	cinput_manager_core* create(configuration* config);
 	void destroy();
