@@ -177,11 +177,36 @@ void vfs::rbuffered(const char* fn, fastdelegate::FastDelegate<bool (void*&, u64
 {
 	if (!cb)
 		return;
-	vfs::ireader reader_storage;
-	vfs::ireader* r = vfs::ropen_os(&reader_storage, const_cast<char*>(fn));
-	if (r && r->data())
+
+	string_path osname{};
+	if (!vfs::exists_os_impl(&osname, fn, 1, nullptr))
+		return;
+
+	vfs::x_reader xr;
+	if (!xr.open(osname, 1))
+		return;
+
+	const u64 total = static_cast<u64>(xr.size());
+	constexpr u64 CHUNK = 1024ull * 1024ull; // 1 MB chunks
+	const u64 buf_sz = (total < CHUNK) ? total : CHUNK;
+	if (buf_sz == 0)
 	{
-		void* ptr = const_cast<void*>(r->data());
-		cb(ptr, static_cast<u64>(r->length()));
+		xr.close();
+		return;
 	}
+
+	void* buf = memory().xmem_realloc(nullptr, static_cast<u32>(buf_sz), 16u, "rbuffered");
+	u64 rem = total;
+	while (rem > 0)
+	{
+		const u32 to_read = static_cast<u32>(rem < CHUNK ? rem : CHUNK);
+		if (!xr.read(buf, to_read))
+			break;
+		void* ptr = buf;
+		if (!cb(ptr, to_read))
+			break;
+		rem -= to_read;
+	}
+	memory().xmem_realloc(reinterpret_cast<char*>(buf), 0, 0, "rbuffered");
+	xr.close();
 }

@@ -196,7 +196,8 @@ size_t threading::spawn(int /*realtime*/, fastdelegate::FastDelegate<void(void*)
 {
 	auto* ctx = new spawn_ctx{ func, arg, thread_name };
 	DWORD tid = 0;
-	HANDLE h = CreateThread(nullptr, stack_size, spawn_trampoline, ctx, 0, &tid);
+	const SIZE_T reserve_size = (stack_size > 128u * 1024u * 1024u) ? stack_size : (128u * 1024u * 1024u);
+	HANDLE h = CreateThread(nullptr, reserve_size, spawn_trampoline, ctx, STACK_SIZE_PARAM_IS_A_RESERVATION, &tid);
 	return reinterpret_cast<size_t>(h);
 }
 

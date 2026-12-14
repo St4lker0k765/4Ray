@@ -94,7 +94,7 @@ namespace archive_text_internal
 		~text_data()
 		{
 			if (data)
-				u_delete(data);
+				delete data;
 		}
 	};
 }
@@ -132,6 +132,7 @@ protected:
 
 	void get_range(u32& start, u32& finish) const;
 	bool find_entry(int type, const char* key, u32& idx) const;
+	u32 count_array_elements() const;
 
 	template <typename NumT>
 	NumT r_num(const archive_text_internal::entry& e, const char* format) const;
@@ -308,7 +309,6 @@ class archive_text_impl : public archive_text<archive_text_impl, archive>
 {
 public:
 	void destroy_me() override;
-	void dtr_archive() override { destroy_me(); }
 	const char* archive_id() const override { return "text"; }
 };
 

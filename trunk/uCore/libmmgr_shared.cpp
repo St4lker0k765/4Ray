@@ -63,7 +63,7 @@ str_value* str_container::do_dock(str_c value, u32 s_len, str_type s_type)
 	char header[24];
 	str_value* sv = (str_value*) header;
 	sv->crc = compression::crc32((u8*)value, s_len, 0xFFFFFFFF);
-	sv->length = s_len + 1;
+	sv->length = s_len;
 	sv->str_type = s_type;
 	sv->refs = 0;
 
@@ -115,9 +115,12 @@ str_value* str_container::dock(str_c value, u32 len, str_type s_type)
 
 str_value* str_container::dock(str_c value, str_type s_type)
 {
+	if (!value)
+		return 0;
+
 	if (*value)
 	{
-		return do_dock(value, strlen(value), s_type);
+		return do_dock(value, static_cast<u32>(strlen(value)), s_type);
 	}
 	return zero_len_str;
 }

@@ -13,19 +13,22 @@ public:
 		cr_full = 2,
 	};
 
-	struct fplane
+	struct alignas(16) fplane
 	{
 		Fvector3 n;
 		float d = 0.0f;
 		u32 aabb_overlap_id = 0;
+		u32 _pad[3]{};
 
 		float classify(const Fvector3& p) const
 		{
 			return n.x * p.x + n.y * p.y + n.z * p.z + d;
 		}
 	};
+	static_assert(sizeof(fplane) == 32, "frustum_base::fplane must be 32 bytes");
 
 	svector<fplane, 12> planes;
+	u32 _rw_pad[4]{};
 
 	void _clear();
 	void _add(fplane& P);
@@ -36,6 +39,7 @@ public:
 		u_svector<_vector, 48, u16>& dst,
 		u32 mask) const;
 };
+static_assert(sizeof(frustum_base) == 416, "frustum_base must be 416 bytes");
 
 class UCORE_API frustum : public frustum_base
 {
@@ -185,6 +189,7 @@ public:
 	cullresult test_overlap_aabb(const _aabb3& box, u32& test_mask) const;
 	cullresult test_overlap_sphere_aabb(const _aabb3& box, const _sphere& s, u32& test_mask) const;
 };
+static_assert(sizeof(frustum) == 432, "frustum must be 432 bytes");
 
 void frustum_base::_clear() { planes.clear(); }
 void frustum_base::_add(fplane& P) { if (planes.size() < 12) planes.push_back(P); }
@@ -211,22 +216,99 @@ u32 frustum_base::get_mask() const
 u_svector<_vector, 48, u16>* frustum_base::clip_poly(
 	u_svector<_vector, 48, u16>& src,
 	u_svector<_vector, 48, u16>& dst,
-	u32) const
+	u32 mask) const
 {
-	dst = src;
-	return &dst;
+	u_svector<_vector, 48, u16>* cur = &src;
+	u_svector<_vector, 48, u16>* nxt = &dst;
+	for (u32 pi = 0; pi < planes.size(); ++pi)
+	{
+		if ((mask & (1u << pi)) == 0)
+			continue;
+		const fplane& pl = planes[pi];
+		nxt->clear();
+		const u32 cnt = static_cast<u32>(cur->size());
+		if (cnt == 0)
+			break;
+		for (u32 i = 0; i < cnt; ++i)
+		{
+			const _vector& a = (*cur)[i];
+			const _vector& b = (*cur)[(i + 1) % cnt];
+			const float da = pl.n.x * a.x + pl.n.y * a.y + pl.n.z * a.z + pl.d;
+			const float db = pl.n.x * b.x + pl.n.y * b.y + pl.n.z * b.z + pl.d;
+			const bool in_a = da <= 0.0f;
+			const bool in_b = db <= 0.0f;
+			if (in_a)
+			{
+				if (nxt->size() < 48)
+					nxt->push_back(a);
+			}
+			if (in_a != in_b)
+			{
+				const float denom = da - db;
+				const float t = (std::fabs(denom) > 1e-12f) ? (da / denom) : 0.0f;
+				_vector isect;
+				isect.x = a.x + (b.x - a.x) * t;
+				isect.y = a.y + (b.y - a.y) * t;
+				isect.z = a.z + (b.z - a.z) * t;
+				isect.w = a.w + (b.w - a.w) * t;
+				if (nxt->size() < 48)
+					nxt->push_back(isect);
+			}
+		}
+		u_svector<_vector, 48, u16>* tmp = cur;
+		cur = nxt;
+		nxt = tmp;
+	}
+	return (cur->size() >= 3) ? cur : nullptr;
 }
 
-void frustum::construct_from_matrix44(const Fmatrix&, u32)
+static void add_norm_plane(frustum_base& fb, float nx, float ny, float nz, float d)
+{
+	const float len = std::sqrt(nx * nx + ny * ny + nz * nz);
+	if (len > 1e-6f)
+	{
+		const float inv = 1.0f / len;
+		nx *= inv; ny *= inv; nz *= inv; d *= inv;
+	}
+	frustum_base::fplane pl;
+	pl.n = { nx, ny, nz };
+	pl.d = d;
+	pl.aabb_overlap_id = (nx < 0.0f ? 1u : 0u) | (ny < 0.0f ? 2u : 0u) | (nz < 0.0f ? 4u : 0u);
+	fb._add(pl);
+}
+
+void frustum::construct_from_matrix44(const Fmatrix& M, u32 mask)
 {
 	_clear();
+	if (mask & 1u)
+		add_norm_plane(*this, -(M._14 + M._11), -(M._24 + M._21), -(M._34 + M._31), -(M._44 + M._41));
+	if (mask & 2u)
+		add_norm_plane(*this, -(M._14 - M._11), -(M._24 - M._21), -(M._34 - M._31), -(M._44 - M._41));
+	if (mask & 4u)
+		add_norm_plane(*this, -(M._14 - M._12), -(M._24 - M._22), -(M._34 - M._32), -(M._44 - M._42));
+	if (mask & 8u)
+		add_norm_plane(*this, -(M._14 + M._12), -(M._24 + M._22), -(M._34 + M._32), -(M._44 + M._42));
+	if (mask & 16u)
+		add_norm_plane(*this, -M._13, -M._23, -M._33, -M._43);
+	if (mask & 32u)
+		add_norm_plane(*this, -(M._14 - M._13), -(M._24 - M._23), -(M._34 - M._33), -(M._44 - M._43));
 	_finalize();
 }
 frustum::frustum(const frustum& other) : frustum_base(other), overlap_sphere(other.overlap_sphere) {}
 frustum::~frustum() {}
-void frustum::construct_from_points(_vector*, int, _vector&)
+void frustum::construct_from_points(_vector* pts, int count, _vector& eye)
 {
 	_clear();
+	if (pts && count >= 3)
+	{
+		for (int i = 0; i < count; ++i)
+		{
+			_vector p1 = eye;
+			_vector p2 = pts[i];
+			_vector p3 = pts[(i + 1) % count];
+			_add(p1, p2, p3);
+		}
+	}
 	_finalize();
 }
 frustum_base::cullresult frustum::test_overlap_aabb(const _aabb3& box, u32& test_mask) const

@@ -792,7 +792,6 @@ public:
 	static archive_stream_impl* create(u32 arch_chunk_idx, vfs::iwriter* w, archive& parent, u64 fl, const char* key);
 
 	void destroy_me() override;
-	void dtr_archive() override { destroy_me(); }
 	const char* archive_id() const override { return "stream"; }
 };
 

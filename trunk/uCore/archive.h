@@ -34,14 +34,12 @@ protected:
 	virtual ~archive();
 public:
 	virtual void destroy_me();
-	virtual void dtr_archive() = 0;
-	virtual const char* archive_id() const { return nullptr; }
-	virtual u_archive* dcast_u_archive() { return nullptr; }
 	virtual bool reading() = 0;
 	virtual bool writing() = 0;
 	virtual bool is_empty() = 0;
 	virtual int is_text() const { return 0; }
 	virtual bool enum_sections(bool sections_only, bool lowercase) = 0;
+	virtual bool enum_sections_2(bool, bool) { return false; }
 	virtual void delete_section(const char* key) = 0;
 	virtual void skip_section(u64 fl, const char* key) = 0;
 	virtual bool save_as(const char* file_name) = 0;
@@ -72,8 +70,8 @@ public:
 	virtual Ivector3 r_vec3i(u64 fl, const char* key) = 0;
 	virtual Ivector4 r_vec4i(u64 fl, const char* key) = 0;
 	virtual Svector4 r_vec4s16(u64 fl, const char* key) = 0;
-	virtual str_shared r_str(u64 fl, const char* key, str_type type) = 0;
 	virtual void r_str(u64 fl, const char* key, u_string<32>* result) = 0;
+	virtual str_shared r_str(u64 fl, const char* key, str_type type) = 0;
 	virtual float r_fp32(u64 fl, const char* key) = 0;
 	virtual float r_fp32_q16(u64 fl, const char* key, float min, float max) = 0;
 	virtual float r_fp32_q8(u64 fl, const char* key, float min, float max) = 0;
@@ -195,6 +193,8 @@ public:
 	
 	virtual const ARCHIVE_PTR default_archive_s() = 0;
 	virtual void default_archive_s(const ARCHIVE_PTR arch) = 0;
+	virtual const char* archive_id() const { return nullptr; }
+	virtual u_archive* dcast_u_archive() { return nullptr; }
 };
 
 namespace archive_def_helpers
