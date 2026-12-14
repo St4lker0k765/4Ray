@@ -188,6 +188,8 @@ public:
 	iterator end() { return _array + _size; }
 	const_iterator begin() const { return _array; }
 	const_iterator end() const { return _array + _size; }
+	T* data() { return _array; }
+	const T* data() const { return _array; }
 	SizeType size() const { return _size; }
 	SizeType capacity() const { return _capacity; }
 	bool empty() const { return _size == 0; }

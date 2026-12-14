@@ -374,7 +374,7 @@ inline void archive_stream<Derived, Base>::r_u8_array(u64 fl, const char* key, u
 }
 
 template <typename Derived, typename Base>
-inline void archive_stream<Derived, Base>::r_u8_array(u64 fl, const char* key, u_vector<u8>* arr)
+inline void archive_stream<Derived, Base>::r_u8_array(u64 fl, const char* key, u_vector32<u8>* arr)
 {
 	r_debug_info(fl, key, "u8_array");
 	const u32 count = reader(fl).r_u32();
@@ -384,7 +384,7 @@ inline void archive_stream<Derived, Base>::r_u8_array(u64 fl, const char* key, u
 }
 
 template <typename Derived, typename Base>
-inline void archive_stream<Derived, Base>::r_u16_array(u64 fl, const char* key, u_vector<u16>* arr)
+inline void archive_stream<Derived, Base>::r_u16_array(u64 fl, const char* key, u_vector32<u16>* arr)
 {
 	r_debug_info(fl, key, "u16_array");
 	const u32 count = reader(fl).r_u32();
@@ -405,7 +405,7 @@ inline void archive_stream<Derived, Base>::r_u32_array(u64 fl, const char* key, 
 }
 
 template <typename Derived, typename Base>
-inline void archive_stream<Derived, Base>::r_u32_array(u64 fl, const char* key, u_vector<u32>* arr)
+inline void archive_stream<Derived, Base>::r_u32_array(u64 fl, const char* key, u_vector32<u32>* arr)
 {
 	r_debug_info(fl, key, "u32_array");
 	const u32 count = reader(fl).r_u32();
@@ -415,7 +415,7 @@ inline void archive_stream<Derived, Base>::r_u32_array(u64 fl, const char* key, 
 }
 
 template <typename Derived, typename Base>
-inline void archive_stream<Derived, Base>::r_s32_array(u64 fl, const char* key, u_vector<int>* arr)
+inline void archive_stream<Derived, Base>::r_s32_array(u64 fl, const char* key, u_vector32<int>* arr)
 {
 	r_debug_info(fl, key, "s32_array");
 	const u32 count = reader(fl).r_u32();
@@ -425,7 +425,7 @@ inline void archive_stream<Derived, Base>::r_s32_array(u64 fl, const char* key, 
 }
 
 template <typename Derived, typename Base>
-inline void archive_stream<Derived, Base>::r_fp32_array(u64 fl, const char* key, u_vector<float>* arr)
+inline void archive_stream<Derived, Base>::r_fp32_array(u64 fl, const char* key, u_vector32<float>* arr)
 {
 	r_debug_info(fl, key, "fp32_array");
 	const u32 count = reader(fl).r_u32();
@@ -444,7 +444,7 @@ inline void archive_stream<Derived, Base>::w_u8_array(u64 fl, const char* key, c
 }
 
 template <typename Derived, typename Base>
-inline void archive_stream<Derived, Base>::w_u8_array(u64 fl, const char* key, const char*, const u_vector<u8> arr, u8, u8, u8)
+inline void archive_stream<Derived, Base>::w_u8_array(u64 fl, const char* key, const char*, const u_vector32<u8> arr, u8, u8, u8)
 {
 	w_debug_info(fl, key, "u8_array");
 	const u32 count = static_cast<u32>(arr.size());
@@ -454,7 +454,7 @@ inline void archive_stream<Derived, Base>::w_u8_array(u64 fl, const char* key, c
 }
 
 template <typename Derived, typename Base>
-inline void archive_stream<Derived, Base>::w_u16_array(u64 fl, const char* key, const char*, const u_vector<u16> arr, u16, u16, u16)
+inline void archive_stream<Derived, Base>::w_u16_array(u64 fl, const char* key, const char*, const u_vector32<u16> arr, u16, u16, u16)
 {
 	w_debug_info(fl, key, "u16_array");
 	const u32 count = static_cast<u32>(arr.size());
@@ -473,7 +473,7 @@ inline void archive_stream<Derived, Base>::w_u32_array(u64 fl, const char* key, 
 }
 
 template <typename Derived, typename Base>
-inline void archive_stream<Derived, Base>::w_u32_array(u64 fl, const char* key, const char*, const u_vector<u32> arr, u32, u32, u32)
+inline void archive_stream<Derived, Base>::w_u32_array(u64 fl, const char* key, const char*, const u_vector32<u32> arr, u32, u32, u32)
 {
 	w_debug_info(fl, key, "u32_array");
 	const u32 count = static_cast<u32>(arr.size());
@@ -483,7 +483,7 @@ inline void archive_stream<Derived, Base>::w_u32_array(u64 fl, const char* key, 
 }
 
 template <typename Derived, typename Base>
-inline void archive_stream<Derived, Base>::w_s32_array(u64 fl, const char* key, const char*, const u_vector<s32> arr, s32, s32, s32)
+inline void archive_stream<Derived, Base>::w_s32_array(u64 fl, const char* key, const char*, const u_vector32<s32> arr, s32, s32, s32)
 {
 	w_debug_info(fl, key, "s32_array");
 	const u32 count = static_cast<u32>(arr.size());
@@ -493,7 +493,7 @@ inline void archive_stream<Derived, Base>::w_s32_array(u64 fl, const char* key, 
 }
 
 template <typename Derived, typename Base>
-inline void archive_stream<Derived, Base>::w_fp32_array(u64 fl, const char* key, const char*, const u_vector<float>* arr, float, float, float)
+inline void archive_stream<Derived, Base>::w_fp32_array(u64 fl, const char* key, const char*, const u_vector32<float>* arr, float, float, float)
 {
 	w_debug_info(fl, key, "fp32_array");
 	const u32 count = arr ? static_cast<u32>(arr->size()) : 0;
@@ -503,7 +503,7 @@ inline void archive_stream<Derived, Base>::w_fp32_array(u64 fl, const char* key,
 }
 
 template <typename Derived, typename Base>
-inline u32 archive_stream<Derived, Base>::r_choose_array(u64 fl, const char* key, u_vector<str_shared>* res, archive_def::array_item_type type)
+inline u32 archive_stream<Derived, Base>::r_choose_array(u64 fl, const char* key, u_vector32<str_shared>* res, archive_def::array_item_type type)
 {
 	r_debug_info(fl, key, "choose_array");
 	const u32 count = r_u32(fl, "count");
@@ -522,7 +522,7 @@ inline u32 archive_stream<Derived, Base>::r_choose_array(u64 fl, const char* key
 template <typename Derived, typename Base>
 inline u32 archive_stream<Derived, Base>::r_choose_array(u64 fl, const char* key, u_string<32>* res, archive_def::array_item_type type)
 {
-	u_vector<str_shared> items;
+	u_vector32<str_shared> items;
 	const u32 count = r_choose_array(fl, key, &items, type);
 	if (res)
 	{
@@ -538,7 +538,7 @@ inline u32 archive_stream<Derived, Base>::r_choose_array(u64 fl, const char* key
 }
 
 template <typename Derived, typename Base>
-inline void archive_stream<Derived, Base>::w_choose_array(u64 fl, const char* key, const char* caption, const u_vector<str_shared> val, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>*, const intrusive_ptr<choose::fill_data>*)
+inline void archive_stream<Derived, Base>::w_choose_array(u64 fl, const char* key, const char* caption, const u_vector32<str_shared> val, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>*, const intrusive_ptr<choose::fill_data>*)
 {
 	w_debug_info(fl, key, "choose_array");
 	const u32 count = static_cast<u32>(val.size());
@@ -550,7 +550,7 @@ inline void archive_stream<Derived, Base>::w_choose_array(u64 fl, const char* ke
 template <typename Derived, typename Base>
 inline void archive_stream<Derived, Base>::w_choose_array(u64 fl, const char* key, const char* caption, const u_string<32> val, u32 min_c, u32 max_c, archive_def::array_item_type type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>* cb, const intrusive_ptr<choose::fill_data>* data)
 {
-	u_vector<str_shared> items;
+	u_vector32<str_shared> items;
 	const char* s = val.c_str();
 	while (s && *s)
 	{

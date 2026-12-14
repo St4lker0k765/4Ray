@@ -44,6 +44,7 @@ namespace threading
 		u32 remove(void* obj, int realtime);
 		u32 remove_func(const fastdelegate::FastDelegate<void()>& t, int realtime);
 		void spawnworkers();
+		void _worker_loop();
 		void wait_signal(const semaphore& signal);
 		volatile int& workinprogress() { return inprogress; }
 	};

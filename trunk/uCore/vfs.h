@@ -102,9 +102,9 @@ namespace vfs
 	UCORE_API int file_delete_os(const char* fn);
 	// Enumerates OS files/folders matching mask under path into dest and invokes optional callback cb.
 	UCORE_API u32 file_list(u_vector32<vfs::file, allocator_t, u32>& dest, const char* path, const char* mask, int b_files, int b_folders, int b_clamp_ext, int b_root_only, fastdelegate::FastDelegate1<vfs::iterator_file&, int> cb);
-	UCORE_API u64 file_list(u_vector<vfs::file> dest, const char* path, const char* mask, bool b_files, bool b_folders, bool b_clamp_ext, bool b_root_only, fastdelegate::FastDelegate1<vfs::iterator_file&, int>* cb);
+	UCORE_API u64 file_list(u_vector<vfs::file>& dest, const char* path, const char* mask, bool b_files, bool b_folders, bool b_clamp_ext, bool b_root_only, fastdelegate::FastDelegate1<vfs::iterator_file&, int>* cb);
 	// Enumerates all entries from a mounted package_registry into dest.
-	UCORE_API u64 file_list(u_vector<vfs::file> dest, vfs::package_registry* package);
+	UCORE_API u64 file_list(u_vector<vfs::file>& dest, vfs::package_registry* package);
 	UCORE_API int file_readonly_os(const char* fn);
 	// Renames/moves OS file src to dest with optional overwrite and retry-wait flags.
 	UCORE_API void file_rename_os(const char* src, const char* dest, const int overwrite, const int wait);

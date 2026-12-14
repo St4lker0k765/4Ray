@@ -28,20 +28,20 @@ public:
 	virtual void destroy_me() {}
 	inline virtual bool need_value_key_caption() { return true; }
 	inline u32 size() { return _count; }
+	virtual ClassPtr create_section_for_reading(
+		const ClassPtr& array_archive,
+		u64 attr_flag,
+		u32 item_idx,
+		const char* value_key)
+	{
+		return nullptr;
+	}
 	virtual ClassPtr create_section_for_writing(
-		ClassPtr array_archive,
+		const ClassPtr& array_archive,
 		u64 attr_flag,
 		u32 item_idx,
 		const char* value_key,
 		const char* value_caption)
-	{
-		return nullptr;
-	}
-	virtual ClassPtr create_section_for_reading(
-		ClassPtr array_archive,
-		u64 attr_flag,
-		u32 item_idx,
-		const char* value_key)
 	{
 		return nullptr;
 	}
@@ -83,7 +83,7 @@ public:
 		return array;
 	}
 	virtual ClassPtr create_section_for_writing(
-		ClassPtr array_archive,
+		const ClassPtr& array_archive,
 		u64 attr_flag,
 		u32 item_idx,
 		const char* value_key,
@@ -92,7 +92,7 @@ public:
 		return array_archive->w_section_s(attr_flag, value_key, value_caption);
 	}
 	virtual ClassPtr create_section_for_reading(
-		ClassPtr array_archive,
+		const ClassPtr& array_archive,
 		u64 attr_flag,
 		u32 item_idx,
 		const char* value_key)
