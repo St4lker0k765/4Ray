@@ -207,7 +207,7 @@ void logger::flush_to_hdd()
     {
         if (!flush_forced)
         {
-            rlog("*** Test build. uCore_m ***");
+            rlog("*** Test build. uCore_m   ***");
             rlog("log flushed to [%s]", fname.c_str());
             rlog("%s build %d[SVN=%s], %s, %s\n", "uCore :: 4A platform", build_number(), core.game_version.c_str(), __DATE__, __TIME__);
         }
