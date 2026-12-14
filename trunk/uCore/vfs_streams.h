@@ -106,10 +106,8 @@ namespace vfs
 		inline void w_s8(s8 v) { w(&v, sizeof(v)); }
 		void w16_4(int a, int b, int c, int d)
 		{
-			w_s16(static_cast<s16>(a));
-			w_s16(static_cast<s16>(b));
-			w_s16(static_cast<s16>(c));
-			w_s16(static_cast<s16>(d));
+			const s32 buf[4] = { a, b, c, d };
+			w(buf, sizeof(buf));
 		}
 
 		inline void w_string(const char* p)

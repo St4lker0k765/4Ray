@@ -4,6 +4,15 @@
 
 namespace
 {
+	void usage_walker(void* /*ptr*/, size_t size, int used, void* user)
+	{
+		u64* load = static_cast<u64*>(user);
+		if (used)
+			load[0] += size;
+		else if (size > load[1])
+			load[1] = size;
+	}
+
 	void trim_system_memory()
 	{
 		if (g_string_container)
@@ -37,6 +46,9 @@ u_memory::u_memory() : threading::mutex("global-heap")
 	if (strstr(GetCommandLineA(), "-memdbg"))
 		debug = new mem_debugger();
 	stat_calls = 0;
+	ensure_string_container();
+	if (!g_shared_memory_container)
+		g_shared_memory_container = new (malloc(sizeof(smem_container))) smem_container();
 }
 
 u_memory::u_memory(const u_memory* other) : threading::mutex("global-heap")
@@ -97,27 +109,6 @@ const u_memory::poolreg u_memory::front_pool()
 	return pools.front();
 }
 
-struct dbg_alloc_rec { void* p; u64 size; u64 align; void* caller; const char* tag; };
-static dbg_alloc_rec g_dbg_ring[8192];
-static volatile long g_dbg_ring_idx = 0;
-extern "C" UCORE_API void dbg_alloc_lookup(void* p)
-{
-	for (int i = 0; i < 8192; ++i)
-		if (g_dbg_ring[i].p == p)
-		{
-			char b[256];
-			sprintf_s(b, "ALLOC-REC p=%p size=%llu align=%llu caller=%p tag=%s\n", p, g_dbg_ring[i].size, g_dbg_ring[i].align, g_dbg_ring[i].caller, g_dbg_ring[i].tag ? g_dbg_ring[i].tag : "?");
-			OutputDebugStringA(b);
-			return;
-		}
-	{
-		char b[128];
-		sprintf_s(b, "ALLOC-REC not found in main_realloc ring (p=%p)\n", p);
-		OutputDebugStringA(b);
-	}
-	memory().dbg_dump_pools();
-}
-
 void* u_memory::main_realloc(void* ptr, u64 size, u64 align, const char* _, bool allow_out_of_memory)
 {
 	++stat_calls;
@@ -125,11 +116,6 @@ void* u_memory::main_realloc(void* ptr, u64 size, u64 align, const char* _, bool
 	lock();
 	void* alloc = pool_realloc(pools.front().pool, static_cast<char*>(ptr), size, align, _, allow_out_of_memory);
 	unlock();
-	if (size && alloc)
-	{
-		long i = _InterlockedIncrement(&g_dbg_ring_idx) & 8191;
-		g_dbg_ring[i] = { alloc, size, align, _ReturnAddress(), _ };
-	}
 
 	return alloc;
 }
@@ -197,7 +183,10 @@ void u_memory::_stats(bool output_debug_string, bool)
 
 	u64 load[2]{};
 	lock();
-	tlsf_walk_pool(pools.front().pool, nullptr, load);
+	if (!pools.empty() && pools.front().pool)
+		tlsf_walk_pool(static_cast<u8*>(pools.front().pool) + tlsf_size(), usage_walker, load);
+	else if (!pools.empty())
+		load[1] = pools.front().memsize;
 	unlock();
 
 	const u64 size = pools.front().memsize;
@@ -247,7 +236,10 @@ u64 u_memory::_usage_2(u64* total, u64* largest_block)
 
 	u64 load[5]{};
 	lock();
-	tlsf_walk_pool(pools.front().pool, nullptr, load);
+	if (!pools.empty() && pools.front().pool)
+		tlsf_walk_pool(static_cast<u8*>(pools.front().pool) + tlsf_size(), usage_walker, load);
+	else if (!pools.empty())
+		load[1] = pools.front().memsize;
 	unlock();
 
 	if (total)

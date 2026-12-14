@@ -145,6 +145,8 @@ void* u_memory::pool_realloc(void* pool, void* p, size_t size, u64 align, const 
 		else
 		{
 			result = (eff_align > 8) ? tlsf_memalign(pool, eff_align, size) : tlsf_malloc(pool, size);
+			if (result)
+				std::memset(result, 0, size);
 		}
 
 		if (!result)
@@ -197,6 +199,7 @@ void* u_memory::pool_realloc(void* pool, void* p, size_t size, u64 align, const 
 		_stats(false, false);
 		debug::fatal("! out of memory");
 	}
+	std::memset(result, 0, size);
 
 	if (debug)
 		debug->_alloc(result, static_cast<u32>(size), _);

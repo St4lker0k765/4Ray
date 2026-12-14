@@ -470,13 +470,41 @@ inline void archive_text<Derived, Base>::r_guid(u64 fl, const char* key, guid* v
 }
 
 template <typename Derived, typename Base>
+inline u32 archive_text<Derived, Base>::count_array_elements() const
+{
+	if (!_data || !_data->data || _data->entries.empty())
+		return 0;
+
+	u32 count_idx = 0;
+	if (find_entry(archive_text_internal::eentry_type_str | archive_text_internal::eentry_type_num, "count", count_idx))
+		return r_num<u32>(entries()[count_idx], "%u");
+
+	u32 start = 0, finish = 0;
+	get_range(start, finish);
+	if (start > finish)
+		return 0;
+
+	const auto& ents = entries();
+	u32 count = 0;
+	for (u32 pos = start; pos <= finish; ++pos)
+	{
+		++count;
+		if (ents[pos].type == archive_text_internal::eentry_type_sub)
+			pos += ents[pos].subvalue;
+	}
+	return count;
+}
+
+template <typename Derived, typename Base>
 inline intrusive_ptr<archive_array_base<archive>> archive_text<Derived, Base>::r_array_s(u64 fl, const char* key, const char* value_key_format, bool sort_needed)
 {
 	ARCHIVE_PTR sec = r_section_s(fl, key);
 	if (!sec)
 		return {};
+	auto* sec_text = static_cast<Derived*>(sec.get());
+	const u32 count = sec_text->count_array_elements();
 	auto* arr = u_new<archive_array_impl_text<archive>>();
-	arr->construct(sec, fl, 0, true, sort_needed);
+	arr->construct(sec, fl, count, false, sort_needed);
 	arr->_key_format = value_key_format;
 	return intrusive_ptr<archive_array_base<archive>>(arr);
 }
@@ -484,8 +512,9 @@ inline intrusive_ptr<archive_array_base<archive>> archive_text<Derived, Base>::r
 template <typename Derived, typename Base>
 inline intrusive_ptr<archive_array_base<archive>> archive_text<Derived, Base>::r_array_i_s(u64 fl, const char* value_key_format, bool sort_needed)
 {
+	const u32 count = count_array_elements();
 	auto* arr = u_new<archive_array_impl_text<archive>>();
-	arr->construct(this, fl, 0, true, sort_needed);
+	arr->construct(this, fl, count, false, sort_needed);
 	arr->_key_format = value_key_format;
 	return intrusive_ptr<archive_array_base<archive>>(arr);
 }

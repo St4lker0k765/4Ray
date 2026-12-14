@@ -16,8 +16,8 @@ namespace streaming
 
 		virtual void _download();
 		virtual void _decompress();
-		virtual void process();
 		virtual int need_ooo_process();
+		virtual void process();
 		virtual void commit();
 
 		void _decompress_buf(u8* dst, u32 dst_size);

@@ -61,5 +61,5 @@ int streaming::server::commit(int /*count*/)
 
 bool streaming::server::empty()
 {
-	return _commit.empty() && inprogress == 0;
+	return _commit.empty();
 }

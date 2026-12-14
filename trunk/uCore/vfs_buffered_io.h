@@ -53,7 +53,7 @@ namespace vfs
 		void read(void* const dest, u32 size);
 	};
 
-	class UCORE_API db_file : public base_buffered_file
+	class UCORE_API db_file : public base_buffered_file, public gtl::intrusive_base
 	{
 	protected:
 		sb_file* _impl = nullptr;
