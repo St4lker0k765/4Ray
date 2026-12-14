@@ -137,6 +137,15 @@
     <ClCompile Include="libvector.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="u_console.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="u_sdk_compat.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="u_streaming.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="archive.h">
@@ -308,6 +317,15 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="libvector.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="u_console.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="u_sdk_compat.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="u_streaming.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
