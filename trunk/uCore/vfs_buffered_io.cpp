@@ -77,7 +77,8 @@ vfs::sb_file::sb_file(const str_shared& fname, u32 bufsize, void* buf, int not_p
 	offset = 0;
 	w_offset = 0x7FFFFFFF;
 	handle = rblock_init(fn.c_str(), &f_offset, &f_size, _not_packaged);
-	R_ASSERT2(handle, "file not found");
+	if (!handle)
+		debug::fail("handle", "file not found", fn.c_str(), __FILE__, __FUNCTION__, __LINE__);
 
 	IO();
 }

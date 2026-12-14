@@ -315,10 +315,23 @@ namespace
 			{
 				vfs::iterator_file it_file{};
 				sz_cpy(it_file.name, sizeof(it_file.name), rel_path);
+				for (char* p = it_file.name; *p; ++p)
+				{
+					if (*p >= 'A' && *p <= 'Z')
+						*p = static_cast<char>(*p - 'A' + 'a');
+				}
 				if (b_clamp_ext && !is_dir)
 				{
-					if (char* dot = std::strrchr(it_file.name, '.'))
+					const size_t nlen = std::strlen(it_file.name);
+					const size_t mlen = (mask && mask[0] == '*') ? std::strlen(mask + 1) : 0;
+					if (mlen > 0 && nlen >= mlen && _stricmp(it_file.name + nlen - mlen, mask + 1) == 0)
+					{
+						it_file.name[nlen - mlen] = '\0';
+					}
+					else if (char* dot = std::strrchr(it_file.name, '.'))
+					{
 						*dot = '\0';
+					}
 				}
 				it_file.time_write = fd.time_write;
 				it_file.size = fd.size;
@@ -347,7 +360,7 @@ namespace
 }
 
 u64 vfs::file_list(
-	u_vector<vfs::file> dest,
+	u_vector<vfs::file>& dest,
 	const char* path,
 	const char* mask,
 	bool b_files,
@@ -395,7 +408,7 @@ u32 vfs::file_list(
 	return dest.size();
 }
 
-u64 vfs::file_list(u_vector<vfs::file> dest, vfs::package_registry* package)
+u64 vfs::file_list(u_vector<vfs::file>& dest, vfs::package_registry* package)
 {
 	R_ASSERT(package);
 	return static_cast<u64>(dest.size());

@@ -76,7 +76,7 @@ public:
 	bool need_value_key_caption() override { return Debug != 0; }
 
 	ClassPtr create_section_for_reading(
-		ClassPtr array_archive,
+		const ClassPtr& array_archive,
 		u64 attr_flag,
 		u32 item_idx,
 		const char* value_key) override
@@ -87,7 +87,7 @@ public:
 	}
 
 	ClassPtr create_section_for_writing(
-		ClassPtr array_archive,
+		const ClassPtr& array_archive,
 		u64 attr_flag,
 		u32 item_idx,
 		const char* value_key,
@@ -352,14 +352,14 @@ public:
 	}
 	str_shared r_str(u64 fl, const char* key, str_type type) override
 	{
-		r_debug_info(fl, key, "str_shared");
+		r_debug_info(fl, key, "stringz");
 		str_shared res;
 		r_stringz(fl, res, type);
 		return res;
 	}
 	void r_str(u64 fl, const char* key, u_string<32>* result) override
 	{
-		r_debug_info(fl, key, "u_string");
+		r_debug_info(fl, key, "stringz");
 		if (result)
 			r_stringz(fl, *result);
 	}
@@ -437,12 +437,12 @@ public:
 		r_debug_info(fl, key, "tex_frame, u16");
 		return r_u16(fl, key);
 	}
-	void r_tex_frame(u64 fl, const char* key, u_vector<u16>* arr) override
+	void r_tex_frame(u64 fl, const char* key, u_vector32<u16>* arr) override
 	{
 		r_debug_info(fl, key, "tex_frame, u_vector<u16>");
 		r_u16_array(fl, key, arr);
 	}
-	void r_tex_pixel(u64 fl, const char* key, u_vector<u32>* arr) override
+	void r_tex_pixel(u64 fl, const char* key, u_vector32<u32>* arr) override
 	{
 		r_debug_info(fl, key, "tex_pixel, u_vector<u32>");
 		r_u32_array(fl, key, arr);
@@ -462,12 +462,12 @@ public:
 	intrusive_ptr<archive_array_base<archive>> r_array_i_s(u64 fl, const char* value_key_format, bool sort_needed) override;
 
 	void r_u8_array(u64 fl, const char* key, u8* arr, u32* arr_size) override;
-	void r_u8_array(u64 fl, const char* key, u_vector<u8>* arr) override;
-	void r_u16_array(u64 fl, const char* key, u_vector<u16>* arr) override;
+	void r_u8_array(u64 fl, const char* key, u_vector32<u8>* arr) override;
+	void r_u16_array(u64 fl, const char* key, u_vector32<u16>* arr) override;
 	void r_u32_array(u64 fl, const char* key, u32* arr, u32* arr_size) override;
-	void r_u32_array(u64 fl, const char* key, u_vector<u32>* arr) override;
-	void r_s32_array(u64 fl, const char* key, u_vector<int>* arr) override;
-	void r_fp32_array(u64 fl, const char* key, u_vector<float>* arr) override;
+	void r_u32_array(u64 fl, const char* key, u_vector32<u32>* arr) override;
+	void r_s32_array(u64 fl, const char* key, u_vector32<int>* arr) override;
+	void r_fp32_array(u64 fl, const char* key, u_vector32<float>* arr) override;
 
 	u_identifier* r_identifier(u64 fl, const char* key, str_type) override
 	{
@@ -481,7 +481,7 @@ public:
 		this->trace_item(fl, type, res);
 		return res;
 	}
-	u32 r_choose_array(u64 fl, const char* key, u_vector<str_shared>* res, archive_def::array_item_type type) override;
+	u32 r_choose_array(u64 fl, const char* key, u_vector32<str_shared>* res, archive_def::array_item_type type) override;
 	u32 r_choose_array(u64 fl, const char* key, u_string<32>* res, archive_def::array_item_type type) override;
 
 	void w_version(u16 version) override
@@ -618,12 +618,12 @@ public:
 	}
 	void w_str(u64 fl, const char* key, const char*, const str_shared value, const u_token*, int) override
 	{
-		w_debug_info(fl, key, "str_shared");
+		w_debug_info(fl, key, "stringz");
 		w_stringz(fl, value);
 	}
 	void w_str(u64 fl, const char* key, const char*, const u_string<32> value, const u_token*, int) override
 	{
-		w_debug_info(fl, key, "u_string");
+		w_debug_info(fl, key, "stringz");
 		w_stringz(fl, value);
 	}
 	void w_str(u64 fl, const char* key, const char*, const char* value, const u_token*, int) override
@@ -633,12 +633,12 @@ public:
 	}
 	void w_str(u64 fl, const char* key, const char*, const str_shared value, const char*, int) override
 	{
-		w_debug_info(fl, key, "str_shared");
+		w_debug_info(fl, key, "stringz");
 		w_stringz(fl, value);
 	}
 	void w_str(u64 fl, const char* key, const char*, const u_string<32> value, const char*, int) override
 	{
-		w_debug_info(fl, key, "u_string");
+		w_debug_info(fl, key, "stringz");
 		w_stringz(fl, value);
 	}
 	void w_str(u64 fl, const char* key, const char*, const char* value, const char*, int) override
@@ -734,12 +734,12 @@ public:
 		w_debug_info(fl, key, "tex_frame, u16");
 		w_u16(fl, key, caption, value, 0, u16(-1), 0);
 	}
-	void w_tex_frame(u64 fl, const char* key, const char* caption, const u_vector<u16> value, const char*, u16, u16, u8) override
+	void w_tex_frame(u64 fl, const char* key, const char* caption, const u_vector32<u16> value, const char*, u16, u16, u8) override
 	{
 		w_debug_info(fl, key, "tex_frame, u_vector<u16>");
 		w_u16_array(fl, key, caption, value, 0, u16(-1), 0);
 	}
-	void w_tex_pixel(u64 fl, const char* key, const char* caption, const u_vector<u32> value, const char*, u16, u16) override
+	void w_tex_pixel(u64 fl, const char* key, const char* caption, const u_vector32<u32> value, const char*, u16, u16) override
 	{
 		w_debug_info(fl, key, "tex_pixel, u_vector<u32>");
 		w_u32_array(fl, key, caption, value, 0, u32(-1), 0);
@@ -759,12 +759,12 @@ public:
 	ArchiveArrBase w_array_i_s(u64 fl, u32 size, const char* value_key_format, const char* value_caption_format, const fastdelegate::FastDelegate2<u32, u32, void>* add_cb, const fastdelegate::FastDelegate2<u32, u32, void>* rem_cb) override;
 
 	void w_u8_array(u64 fl, const char* key, const char* caption, const u8* arr, const u32 arr_size, u8 min, u8 max, u8 inc) override;
-	void w_u8_array(u64 fl, const char* key, const char* caption, const u_vector<u8> arr, u8 min, u8 max, u8 inc) override;
-	void w_u16_array(u64 fl, const char* key, const char* caption, const u_vector<u16> arr, u16 min, u16 max, u16 inc) override;
+	void w_u8_array(u64 fl, const char* key, const char* caption, const u_vector32<u8> arr, u8 min, u8 max, u8 inc) override;
+	void w_u16_array(u64 fl, const char* key, const char* caption, const u_vector32<u16> arr, u16 min, u16 max, u16 inc) override;
 	void w_u32_array(u64 fl, const char* key, const char* caption, const u32* arr, const u32 arr_size, u32 min, u32 max, u32 inc) override;
-	void w_u32_array(u64 fl, const char* key, const char* caption, const u_vector<u32> arr, u32 min, u32 max, u32 inc) override;
-	void w_s32_array(u64 fl, const char* key, const char* caption, const u_vector<s32> arr, s32 min, s32 max, s32 inc) override;
-	void w_fp32_array(u64 fl, const char* key, const char* caption, const u_vector<float>* arr, float min, float max, float inc) override;
+	void w_u32_array(u64 fl, const char* key, const char* caption, const u_vector32<u32> arr, u32 min, u32 max, u32 inc) override;
+	void w_s32_array(u64 fl, const char* key, const char* caption, const u_vector32<s32> arr, s32 min, s32 max, s32 inc) override;
+	void w_fp32_array(u64 fl, const char* key, const char* caption, const u_vector32<float>* arr, float min, float max, float inc) override;
 	void w_identifier(u64 fl, const char* key, const char* caption, const u_identifier*, const u_token*, int) override
 	{
 		w_u32(fl, key, caption, 0u, 0u, u32(-1), 0u);
@@ -778,7 +778,7 @@ public:
 		w_debug_info(fl, key, "choose");
 		w_str(fl, key, caption, val ? *val : str_shared{}, static_cast<const char*>(nullptr), 0);
 	}
-	void w_choose_array(u64 fl, const char* key, const char* caption, const u_vector<str_shared> val, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>*, const intrusive_ptr<choose::fill_data>*) override;
+	void w_choose_array(u64 fl, const char* key, const char* caption, const u_vector32<str_shared> val, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>*, const intrusive_ptr<choose::fill_data>*) override;
 	void w_choose_array(u64 fl, const char* key, const char* caption, const u_string<32> val, u32, u32, archive_def::array_item_type, const fastdelegate::FastDelegate2<choose::pattern*, u_vector<choose::item>&, void>*, const intrusive_ptr<choose::fill_data>*) override;
 };
 

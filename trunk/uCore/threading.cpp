@@ -308,12 +308,57 @@ void threading::taskpool::execute_or_yield_rtp(u32 mcs)
 		yield(mcs / 1000u);
 }
 
+namespace
+{
+	void taskpool_worker(void* arg)
+	{
+		auto* pool = static_cast<threading::taskpool*>(arg);
+		pool->_worker_loop();
+	}
+}
+
+void threading::taskpool::_worker_loop()
+{
+	while (!exit_flag)
+	{
+		_InterlockedIncrement(reinterpret_cast<volatile long*>(&num_waiters));
+		tasks.wait();
+		_InterlockedDecrement(reinterpret_cast<volatile long*>(&num_waiters));
+		if (exit_flag)
+			break;
+		while (!exit_flag && (execute_nrm() || execute_sep())) {}
+	}
+	_InterlockedDecrement(reinterpret_cast<volatile long*>(&exit_counter));
+}
+
 int threading::taskpool::exist(const fastdelegate::FastDelegate<void()>& /*t*/, int /*realtime*/) { return 0; }
 int threading::taskpool::exist(void* /*obj*/, int /*realtime*/) { return 0; }
-void threading::taskpool::exitworkers() { exit_flag = 1; }
+void threading::taskpool::exitworkers()
+{
+	exit_flag = 1;
+	tasks.signal(16);
+	while (exit_counter > 0)
+		yield(1);
+}
 int threading::taskpool::overflows() { return num_overflows; }
 u32 threading::taskpool::remove(const fastdelegate::FastDelegate<void()>& /*t*/, int /*realtime*/) { return 0; }
 u32 threading::taskpool::remove(void* /*obj*/, int /*realtime*/) { return 0; }
 u32 threading::taskpool::remove_func(const fastdelegate::FastDelegate<void()>& /*t*/, int /*realtime*/) { return 0; }
-void threading::taskpool::spawnworkers() {}
+void threading::taskpool::spawnworkers()
+{
+	if (exit_counter > 0)
+		return;
+	exit_flag = 0;
+	SYSTEM_INFO si{};
+	GetSystemInfo(&si);
+	u32 count = si.dwNumberOfProcessors > 1 ? (si.dwNumberOfProcessors - 1) : 1;
+	if (count > 4)
+		count = 4;
+	for (u32 i = 0; i < count; ++i)
+	{
+		_InterlockedIncrement(reinterpret_cast<volatile long*>(&exit_counter));
+		fastdelegate::FastDelegate<void(void*)> fn(taskpool_worker);
+		spawn(0, fn, "taskpool_worker", 0, this);
+	}
+}
 void threading::taskpool::wait_signal(const semaphore& signal) { signal.wait(); }

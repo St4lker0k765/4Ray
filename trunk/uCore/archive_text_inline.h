@@ -564,7 +564,7 @@ inline void archive_text<Derived, Base>::r_array(u32 idx, const char* key, VecT&
 template <typename Derived, typename Base>
 inline void archive_text<Derived, Base>::r_u8_array(u64 fl, const char* key, u8* arr, u32* arr_size)
 {
-	u_vector<u8> vec;
+	u_vector32<u8> vec;
 	r_u8_array(fl, key, &vec);
 	if (arr_size)
 		*arr_size = static_cast<u32>(vec.size());
@@ -573,7 +573,7 @@ inline void archive_text<Derived, Base>::r_u8_array(u64 fl, const char* key, u8*
 }
 
 template <typename Derived, typename Base>
-inline void archive_text<Derived, Base>::r_u8_array(u64 fl, const char* key, u_vector<u8>* arr)
+inline void archive_text<Derived, Base>::r_u8_array(u64 fl, const char* key, u_vector32<u8>* arr)
 {
 	u32 idx = 0;
 	if (!find_entry(archive_text_internal::eentry_type_sub, key, idx))
@@ -590,7 +590,7 @@ inline void archive_text<Derived, Base>::r_u8_array(u64 fl, const char* key, u_v
 }
 
 template <typename Derived, typename Base>
-inline void archive_text<Derived, Base>::r_u16_array(u64 fl, const char* key, u_vector<u16>* arr)
+inline void archive_text<Derived, Base>::r_u16_array(u64 fl, const char* key, u_vector32<u16>* arr)
 {
 	u32 idx = 0;
 	if (!find_entry(archive_text_internal::eentry_type_sub, key, idx))
@@ -609,7 +609,7 @@ inline void archive_text<Derived, Base>::r_u16_array(u64 fl, const char* key, u_
 template <typename Derived, typename Base>
 inline void archive_text<Derived, Base>::r_u32_array(u64 fl, const char* key, u32* arr, u32* arr_size)
 {
-	u_vector<u32> vec;
+	u_vector32<u32> vec;
 	r_u32_array(fl, key, &vec);
 	if (arr_size)
 		*arr_size = static_cast<u32>(vec.size());
@@ -618,7 +618,7 @@ inline void archive_text<Derived, Base>::r_u32_array(u64 fl, const char* key, u3
 }
 
 template <typename Derived, typename Base>
-inline void archive_text<Derived, Base>::r_u32_array(u64 fl, const char* key, u_vector<u32>* arr)
+inline void archive_text<Derived, Base>::r_u32_array(u64 fl, const char* key, u_vector32<u32>* arr)
 {
 	u32 idx = 0;
 	if (!find_entry(archive_text_internal::eentry_type_sub, key, idx))
@@ -635,7 +635,7 @@ inline void archive_text<Derived, Base>::r_u32_array(u64 fl, const char* key, u_
 }
 
 template <typename Derived, typename Base>
-inline void archive_text<Derived, Base>::r_s32_array(u64 fl, const char* key, u_vector<int>* arr)
+inline void archive_text<Derived, Base>::r_s32_array(u64 fl, const char* key, u_vector32<int>* arr)
 {
 	u32 idx = 0;
 	if (!find_entry(archive_text_internal::eentry_type_sub, key, idx))
@@ -652,7 +652,7 @@ inline void archive_text<Derived, Base>::r_s32_array(u64 fl, const char* key, u_
 }
 
 template <typename Derived, typename Base>
-inline void archive_text<Derived, Base>::r_fp32_array(u64 fl, const char* key, u_vector<float>* arr)
+inline void archive_text<Derived, Base>::r_fp32_array(u64 fl, const char* key, u_vector32<float>* arr)
 {
 	u32 idx = 0;
 	if (!find_entry(archive_text_internal::eentry_type_sub, key, idx))
@@ -669,7 +669,7 @@ inline void archive_text<Derived, Base>::r_fp32_array(u64 fl, const char* key, u
 }
 
 template <typename Derived, typename Base>
-inline u32 archive_text<Derived, Base>::r_choose_array(u64 fl, const char* key, u_vector<str_shared>* res, archive_def::array_item_type)
+inline u32 archive_text<Derived, Base>::r_choose_array(u64 fl, const char* key, u_vector32<str_shared>* res, archive_def::array_item_type)
 {
 	u_string<32> s;
 	r_str(fl, key, &s);
