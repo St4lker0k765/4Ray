@@ -1,12 +1,7 @@
 #pragma once
 
 #include "object_type_traits.h"
-
-template <typename T, size_t Count, typename Lock>
-class segregated_storage
-{
-	u8 _storage[64]{};
-};
+#include "../u_vector_base.h"
 
 namespace gtl
 {
@@ -184,10 +179,13 @@ public:
 	{
 		object->destroy_me();
 	}
+
+	virtual void destroy_me() = 0;
 protected:
 	virtual ~intrusive_base_pool();
 };
 static_assert(sizeof(intrusive_base_pool) == 24, "intrusive_base_pool must be 24 bytes");
+static_assert(sizeof(segregated_storage<gtl::intrusive_base::shared_part_mt, 512, threading::spin_lock>) == 184, "segregated_storage must be 184 bytes");
 
 using gtl::intrusive_base;
 using gtl::intrusive_ptr;

@@ -2,8 +2,8 @@
 
 struct ENetBuffer
 {
-	void* data;
 	size_t dataLength;
+	void* data;
 };
 
 struct ENetSymbol

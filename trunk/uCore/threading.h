@@ -63,10 +63,7 @@ namespace threading
 
 	extern UCORE_API spin_lock thread_check_lock;
 
-	struct UCORE_API sectionprofiler
-	{
-		void commit();
-	};
+	struct sectionprofiler;
 	UCORE_API sectionprofiler& profiler();
 
 	class UCORE_API skip_dbg_lock
@@ -88,5 +85,10 @@ struct UCORE_API thread_check_first_usage
 
 struct UCORE_API thread_check_first_usage_nolock
 {
+	u32 _tid = 0;
 	thread_check_first_usage_nolock();
+	thread_check_first_usage_nolock(const thread_check_first_usage_nolock&);
+	thread_check_first_usage_nolock& operator=(const thread_check_first_usage_nolock&);
+	void validate() const;
 };
+static_assert(sizeof(thread_check_first_usage_nolock) == 4, "thread_check_first_usage_nolock must be 4 bytes");

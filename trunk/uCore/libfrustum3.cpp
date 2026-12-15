@@ -324,7 +324,13 @@ frustum_base::cullresult frustum::test_overlap_sphere_aabb(const _aabb3& box, co
 	return test_overlap_sphere_aabb(bmin, bmax, s, test_mask);
 }
 
-class UCORE_API frustum3f_prec : public frustum
+template <int N>
+struct frustum_data
+{
+	u8 _data[1632]{};
+};
+
+class UCORE_API frustum3f_prec : public frustum_data<1>, public frustum_base
 {
 public:
 	frustum3f_prec(const frustum_base& base);
@@ -333,18 +339,22 @@ public:
 	cullresult test_overlap_obb(const _aabb3& box, u32& test_mask, const Fmatrix& m) const;
 	cullresult test_overlap_sphere(const _sphere& s, u32& test_mask) const;
 };
+static_assert(sizeof(frustum3f_prec) == 2048, "frustum3f_prec must be 2048 bytes");
 
 frustum3f_prec::frustum3f_prec(const frustum_base& base)
 {
 	static_cast<frustum_base&>(*this) = base;
-	_finalize();
 }
 frustum3f_prec::~frustum3f_prec() {}
 frustum_base::cullresult frustum3f_prec::test_overlap_obb(const _aabb3& box, u32& test_mask, const Fmatrix&) const
 {
-	return test_overlap_aabb(box, test_mask);
+	frustum tmp;
+	static_cast<frustum_base&>(tmp) = *static_cast<const frustum_base*>(this);
+	return tmp.test_overlap_aabb(box, test_mask);
 }
 frustum_base::cullresult frustum3f_prec::test_overlap_sphere(const _sphere& s, u32& test_mask) const
 {
-	return frustum::test_overlap_sphere(s, test_mask);
+	frustum tmp;
+	static_cast<frustum_base&>(tmp) = *static_cast<const frustum_base*>(this);
+	return tmp.test_overlap_sphere(s, test_mask);
 }

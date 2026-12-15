@@ -88,18 +88,15 @@ namespace archive_text_internal
 
 	struct text_data
 	{
-		vfs::ireader* data = nullptr;
-		u_vector<entry> entries;
+		gtl::intrusive_ptr<vfs::ireader> data;
+		u_hvector<entry, 256, allocator_t, u32> entries;
 
-		~text_data()
-		{
-			if (data)
-				delete data;
-		}
+		~text_data() = default;
 	};
+	static_assert(sizeof(text_data) == 6184, "archive_text_internal::text_data must be 6184 bytes");
 }
 
-void parse_file(const char* name, vfs::ireader* file, u_vector<archive_text_internal::entry>& entries);
+UCORE_API void parse_file(const char* name, const gtl::intrusive_ptr<vfs::ireader>& file, u_hvector<archive_text_internal::entry, 256, allocator_t, u32>& entries);
 
 template <typename T>
 class archive_array_impl_text : public archive_array_impl<T>
@@ -107,13 +104,37 @@ class archive_array_impl_text : public archive_array_impl<T>
 	typedef archive_array_impl<T> inherited;
 	typedef gtl::intrusive_ptr<T, intrusive_base_pool, gtl::intrusive_default_functionality, gtl::thread_unsafe_inc_dec<intrusive_base_pool>> ClassPtr;
 
+protected:
+	u_vector16<str_shared, allocator_t, u16> _sections;
+
 public:
 	void construct(const ClassPtr& array_archive, u64 attr_flag, u32 size, bool store_count, bool sort_needed)
 	{
-		(void)sort_needed;
-		inherited::construct(array_archive, attr_flag, size, store_count);
+		if (array_archive->is_text())
+		{
+			inherited::construct(array_archive, attr_flag, size, false);
+			if (!array_archive->writing())
+			{
+				_sections.clear();
+				R_ASSERT(array_archive->enum_sections(_sections, true, false));
+				this->_count = _sections.size();
+				if (sort_needed && _sections.size() > 1)
+				{
+					std::sort(_sections.begin(), _sections.end(),
+						[](const str_shared& a, const str_shared& b)
+						{
+							return std::strcmp(a.c_str() ? a.c_str() : "", b.c_str() ? b.c_str() : "") < 0;
+						});
+				}
+			}
+		}
+		else
+		{
+			inherited::construct(array_archive, attr_flag, size, store_count);
+		}
 	}
 };
+static_assert(sizeof(archive_array_impl_text<archive>) == 104, "archive_array_impl_text<archive> must be 104 bytes");
 
 // Read-only text archive implementation parsing Lua-like key/value and braced subsection files.
 template <typename Derived, typename Base>
@@ -124,7 +145,7 @@ protected:
 	u32 _subsection = u32(-1);
 	u32 _index = 0;
 
-	const u_vector<archive_text_internal::entry>& entries() const
+	const u_hvector<archive_text_internal::entry, 256, allocator_t, u32>& entries() const
 	{
 		R_ASSERT(_data && _data->data);
 		return _data->entries;
@@ -161,7 +182,50 @@ public:
 
 	bool is_empty() override { return !_data || !_data->data || _data->entries.empty(); }
 	int is_text() const override { return 1; }
-	bool enum_sections(bool, bool) override { return false; }
+	template <typename VecT, typename Conv>
+	int do_enum_sections(VecT& result, bool sections_only, bool lowercase, Conv conv) const
+	{
+		if (!_data || !_data->data || _data->entries.empty())
+			return 1;
+		u32 start = 0, finish = 0;
+		get_range(start, finish);
+		const auto& ents = entries();
+		for (u32 i = start; i <= finish && i < ents.size(); ++i)
+		{
+			const auto& e = ents[i];
+			const bool is_sub = (e.type == archive_text_internal::eentry_type_sub);
+			if (!sections_only || is_sub)
+			{
+				char buf[1024]{};
+				const u32 len = e.keysize < sizeof(buf) ? e.keysize : static_cast<u32>(sizeof(buf) - 1);
+				if (e.key && len)
+				{
+					std::memcpy(buf, e.key, len);
+					if (lowercase)
+					{
+						for (u32 k = 0; k < len; ++k)
+							buf[k] = static_cast<char>(std::tolower(static_cast<unsigned char>(buf[k])));
+					}
+				}
+				buf[len] = '\0';
+				result.push_back(conv(buf, len));
+			}
+			if (is_sub)
+				i += e.subvalue;
+		}
+		return 1;
+	}
+
+	int enum_sections(u_vector16<u_string<32>, allocator_t, u16>& sections, bool sections_only, bool lowercase) override
+	{
+		return do_enum_sections(sections, sections_only, lowercase,
+			[](const char* s, u32 len) { return u_string<32>(s, len); });
+	}
+	int enum_sections(u_vector16<str_shared, allocator_t, u16>& sections, bool sections_only, bool lowercase) override
+	{
+		return do_enum_sections(sections, sections_only, lowercase,
+			[](const char* s, u32 len) { return str_shared(len, s); });
+	}
 	void delete_section(const char*) override {}
 	void skip_section(u64, const char*) override {}
 	bool save_as(const char*) override { return false; }

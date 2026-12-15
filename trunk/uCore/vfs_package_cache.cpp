@@ -32,24 +32,27 @@ namespace vfs
 
 		struct worker
 		{
+			uintptr_t thread_hdl = 0;
+			item* volatile task = nullptr;
 			package_cache* owner = nullptr;
 			HANDLE file_hdl = INVALID_HANDLE_VALUE;
-			uintptr_t thread_hdl = 0;
 
 			void run();
 			void compress(item* i);
 		};
+		static_assert(sizeof(worker) == 32, "vfs::package_cache::worker must be 32 bytes");
 
 	protected:
 		threading::semaphore _counter;
-		u_vector<item*> _tasks_queue;
+		u_vector32<item*, allocator_t, u32> _tasks_queue;
 		threading::spin_lock _tasks_lock;
-		u_vector<worker*> _workers;
+		u_vector<worker*, allocator_t, u16> _workers;
 		volatile long _task_count = 0;
 		volatile long _task_processed = 0;
 		volatile long _worker_count = 0;
 		threading::spin_lock _items_lock;
-		u_vector<item*> _items;
+		u_vector32<item*, allocator_t, u32> _items;
+		segregated_storage<item, 16384, threading::spin_lock> _items_pool;
 
 	public:
 		package_cache() = default;

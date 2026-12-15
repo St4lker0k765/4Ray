@@ -12,7 +12,7 @@ inline void archive_text<Derived, Base>::construct(const char* file_name)
 {
 	reset_for_reading(nullptr);
 	_data = u_new<archive_text_internal::text_data>();
-	_data->data = vfs::ropen(nullptr, file_name);
+	_data->data = vfs::ropen(file_name);
 	if (_data->data)
 	{
 		parse_file(file_name, _data->data, _data->entries);
@@ -65,7 +65,7 @@ inline bool archive_text<Derived, Base>::find_entry(int type, const char* key, u
 	u32 index = _index;
 
 	const u32 target_crc = key ? static_cast<u32>(compression::crc32(reinterpret_cast<u8*>(const_cast<char*>(key)), static_cast<u32>(std::strlen(key)), 0xFFFFFFFFu)) : 0;
-	auto& ents = const_cast<u_vector<archive_text_internal::entry>&>(entries());
+	auto& ents = const_cast<u_hvector<archive_text_internal::entry, 256, allocator_t, u32>&>(entries());
 	const u32 esize = static_cast<u32>(ents.size());
 
 	u32 remaining = loop;

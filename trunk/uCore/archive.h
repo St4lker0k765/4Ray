@@ -20,6 +20,8 @@ typedef gtl::intrusive_ptr<archive, intrusive_base_pool, gtl::intrusive_default_
 struct UCORE_API archive_manager
 {
 	static archive_manager* instance;
+	virtual void* allocate(u32 size) = 0;
+	virtual void deallocate(void* ptr, u32 size) = 0;
 protected:
 	virtual ~archive_manager();
 };
@@ -38,8 +40,8 @@ public:
 	virtual bool writing() = 0;
 	virtual bool is_empty() = 0;
 	virtual int is_text() const { return 0; }
-	virtual bool enum_sections(bool sections_only, bool lowercase) = 0;
-	virtual bool enum_sections_2(bool, bool) { return false; }
+	virtual int enum_sections(u_vector16<u_string<32>, allocator_t, u16>& sections, bool sections_only, bool lowercase) = 0;
+	virtual int enum_sections(u_vector16<str_shared, allocator_t, u16>& sections, bool sections_only, bool lowercase) = 0;
 	virtual void delete_section(const char* key) = 0;
 	virtual void skip_section(u64 fl, const char* key) = 0;
 	virtual bool save_as(const char* file_name) = 0;
@@ -129,7 +131,19 @@ public:
 						u64 f4, const char* k4, const char* c4, bool v4, 
 						u64 f5, const char* k5, const char* c5, bool v5, 
 						u64 f6, const char* k6, const char* c6, bool v6, 
-						u64 f7, const char* k7, const char* c7, bool v7) = 0;
+						u64 f7, const char* k7, const char* c7, bool v7)
+	{
+		(void)f0; (void)f1; (void)f2; (void)f3; (void)f4; (void)f5; (void)f6; (void)f7;
+		w_bool8(f, key, caption,
+			k0, c0, v0,
+			k1, c1, v1,
+			k2, c2, v2,
+			k3, c3, v3,
+			k4, c4, v4,
+			k5, c5, v5,
+			k6, c6, v6,
+			k7, c7, v7);
+	}
 	virtual void w_u8(u64 fl, const char* key, const char* caption, u8 value, u8 min, u8 max, u8 inc) = 0;
 	virtual void w_u8(u64 fl, const char* key, const char* caption, const u_token* values, u8 value) = 0;
 	virtual void w_u16(u64 fl, const char* key, const char* caption, u16 value, u16 min, u16 max, u16 inc) = 0;

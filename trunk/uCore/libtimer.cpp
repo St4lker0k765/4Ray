@@ -13,9 +13,8 @@ namespace
 	}
 }
 
-timing::timer::timer()
+timing::timer::timer() : _start(0)
 {
-	start();
 }
 
 void timing::timer::start()

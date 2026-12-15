@@ -105,14 +105,14 @@ class archive_stream : public archive_impl<Derived, Base>
 protected:
 	static constexpr u32 max_chunks = 2;
 
-	std::array<vfs::ireader, max_chunks> _readers{};
-	std::array<vfs::ireader*, max_chunks> _reader_datas{};
-	std::array<vfs::iwriter*, 1> _writer_datas{};
+	u_sarray<vfs::ireader, max_chunks> _readers;
+	u_sarray<vfs::ireader*, max_chunks> _reader_datas;
+	u_sarray<vfs::iwriter*, 1> _writer_datas;
 	intrusive_ptr<archive_stable> _stable = nullptr;
 	int _multi_chunk = 0;
 	flags8 _modes{};
 	bool _subsection = false;
-	std::array<bool, 1> _write_chunks_opened{};
+	u_sarray<bool, 1> _write_chunks_opened;
 
 	archive_stream() { _modes.flags = 0; }
 
@@ -230,7 +230,8 @@ public:
 		return _readers[0].elapsed() <= 0;
 	}
 	int is_text() const override { return 0; }
-	bool enum_sections(bool, bool) override { return false; }
+	int enum_sections(u_vector16<u_string<32>, allocator_t, u16>&, bool, bool) override { return 0; }
+	int enum_sections(u_vector16<str_shared, allocator_t, u16>&, bool, bool) override { return 0; }
 	void delete_section(const char*) override {}
 	void skip_section(u64 fl, const char* key) override;
 	bool save_as(const char*) override

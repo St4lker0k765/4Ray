@@ -142,54 +142,7 @@ extern UCORE_API const Fmatrix compat_m4f_identity{
 };
 extern UCORE_API const Fmatrix compat_m4f_zero{};
 
-template <typename T, int N, typename Alloc, typename SizeType>
-class u_hvector
-{
-public:
-	T _inline_buf[N];
-	T* _array;
-	SizeType _capacity;
-	SizeType _size;
-	alignas(8) threading_rw_check _rw;
-};
 static_assert(sizeof(u_hvector<archive_text_internal::entry, 256, allocator_t, u32>) == 6176, "u_hvector size mismatch");
-
-UCORE_API void parse_file(
-	const char* name,
-	const gtl::intrusive_ptr<vfs::ireader>& file,
-	u_hvector<archive_text_internal::entry, 256, allocator_t, u32>& entries)
-{
-	if (!file)
-		return;
-	u_vector<archive_text_internal::entry> tmp;
-	parse_file(name, const_cast<vfs::ireader*>(file.get()), tmp);
-	const u32 n = static_cast<u32>(tmp.size());
-	if (n == 0)
-	{
-		entries._size = 0;
-		return;
-	}
-	if (n <= 256 && (!entries._array || entries._array == entries._inline_buf))
-	{
-		entries._array = entries._inline_buf;
-		entries._capacity = 256;
-	}
-	else if (n > entries._capacity)
-	{
-		const size_t bytes = static_cast<size_t>(n) * sizeof(archive_text_internal::entry);
-		auto* new_arr = static_cast<archive_text_internal::entry*>(
-			memory().main_realloc(nullptr, bytes, alignof(archive_text_internal::entry), "u_hvector", false));
-		if (new_arr)
-			std::memset(new_arr, 0, bytes);
-		if (entries._array && entries._array != entries._inline_buf && entries._capacity > 0)
-			memory().main_realloc(entries._array, 0, alignof(archive_text_internal::entry), "u_hvector", false);
-		entries._array = new_arr;
-		entries._capacity = n;
-	}
-	for (u32 i = 0; i < n; ++i)
-		entries._array[i] = tmp[i];
-	entries._size = n;
-}
 
 extern "C" UCORE_API void __cdecl compat_noop() {}
 
@@ -300,7 +253,7 @@ extern UCORE_API const _vector vec_zero{ 0.0f, 0.0f, 0.0f, 0.0f };
 // ENet 1.3.x compatibility exports
 extern "C"
 {
-	UCORE_API int g_debug_peers = 0;
+	UCORE_API u32 g_debug_peers[32]{};
 
 	struct ENetCallbacksCompat
 	{

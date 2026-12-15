@@ -87,9 +87,6 @@ vfs::path_notifier::filter::filter(const char* dir, const char* masks, u32 flags
 		}
 	}
 
-	for (const auto& m : _masks)
-		_masks_abi.push_back(m);
-
 	if (vfs::path_notifier::_instance)
 		vfs::path_notifier::_instance->add_filter(this);
 }
@@ -123,7 +120,7 @@ void vfs::path_notifier::filter::set_modified(const str_shared* file)
 	threading::spin_lock::unlock();
 }
 
-bool vfs::path_notifier::filter::check_and_reset(u_vector<str_shared>* buffer)
+int vfs::path_notifier::filter::check_and_reset(u_vector16<str_shared, allocator_t, u16>* buffer)
 {
 	threading::spin_lock::lock();
 	R_ASSERT(!buffer || (_flags & ff_buffer_modified) != 0);
@@ -131,17 +128,17 @@ bool vfs::path_notifier::filter::check_and_reset(u_vector<str_shared>* buffer)
 	if (!_modified)
 	{
 		threading::spin_lock::unlock();
-		return false;
+		return 0;
 	}
 
 	if (buffer)
 	{
 		const s64 expire_time = vfs::local_time() + 3;
-		for (const auto& rel : _buffer)
+		for (u32 i = 0; i < _buffer.size(); ++i)
 		{
 			string_path full_path{};
 			sz_cpy(full_path, sizeof(full_path), _dir.c_str());
-			sz_cat(full_path, sizeof(full_path), rel.c_str());
+			sz_cat(full_path, sizeof(full_path), _buffer[i].c_str());
 			if (vfs::path_notifier::_instance)
 				vfs::path_notifier::_instance->add_exclude(str_shared(full_path), expire_time);
 		}
@@ -151,19 +148,7 @@ bool vfs::path_notifier::filter::check_and_reset(u_vector<str_shared>* buffer)
 
 	_modified = 0;
 	threading::spin_lock::unlock();
-	return true;
-}
-
-int vfs::path_notifier::filter::check_and_reset(u_vector16<str_shared, allocator_t, u16>* buffer)
-{
-	u_vector<str_shared> tmp;
-	const bool res = check_and_reset(buffer ? &tmp : nullptr);
-	if (res && buffer)
-	{
-		for (const auto& s : tmp)
-			buffer->push_back(s);
-	}
-	return res ? 1 : 0;
+	return 1;
 }
 
 vfs::path_notifier::excluder::excluder(const char* file) : _file(file)

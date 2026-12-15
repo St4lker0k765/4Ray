@@ -76,7 +76,7 @@ namespace
 		input_stream input{};
 		lex_string string{};
 		char buff[256]{};
-		u_vector<archive_text_internal::entry>* entries = nullptr;
+		u_hvector<archive_text_internal::entry, 256, allocator_t, u32>* entries = nullptr;
 
 		void next()
 		{
@@ -475,8 +475,10 @@ namespace
 	}
 }
 
-void parse_file(const char* name, vfs::ireader* file, u_vector<archive_text_internal::entry>& entries)
+UCORE_API void parse_file(const char* name, const gtl::intrusive_ptr<vfs::ireader>& file, u_hvector<archive_text_internal::entry, 256, allocator_t, u32>& entries)
 {
+	if (!file)
+		return;
 	lex_state state;
 	state.entries = &entries;
 	state.input.name = name;

@@ -19,11 +19,10 @@ namespace vfs
 			friend class path_notifier;
 		protected:
 			str_shared _dir;
-			u_vector<str_shared> _masks;
-			u_vector16<str_shared, allocator_t, u16> _masks_abi;
+			u_vector16<str_shared, allocator_t, u16> _masks;
 			u32 _flags = 0;
 			int _modified = 0;
-			u_vector<str_shared> _buffer;
+			u_vector16<str_shared, allocator_t, u16> _buffer;
 
 			bool check_modified(const str_shared* file);
 
@@ -32,12 +31,12 @@ namespace vfs
 			~filter();
 
 			const str_shared& dir() const { return _dir; }
-			const u_vector16<str_shared, allocator_t, u16>& masks() const { return _masks_abi; }
+			const u_vector16<str_shared, allocator_t, u16>& masks() const { return _masks; }
 
 			void set_modified(const str_shared* file);
 			int check_and_reset(u_vector16<str_shared, allocator_t, u16>* buffer);
-			bool check_and_reset(u_vector<str_shared>* buffer = nullptr);
 		};
+		static_assert(sizeof(filter) == 104, "vfs::path_notifier::filter must be 104 bytes");
 
 		struct exclude
 		{

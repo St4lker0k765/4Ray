@@ -55,7 +55,6 @@ EXPORTS
 	?w@?$istorage_t@V?$storage_data_t@Uxmem_allocator@vfs@@@vfs@@@vfs@@UEAAXPEBXI@Z = ?w@istorage@vfs@@UEAAXPEBX_K@Z
 	?w_angle16@?$writer_base_t@Viwriter@vfs@@@vfs@@QEAAXM@Z = compat_wb_w_angle16
 	?w_angle8@?$writer_base_t@Viwriter@vfs@@@vfs@@QEAAXM@Z = compat_wb_w_angle8
-	?w_bool8@archive@@UEAAX_KPEBD1011_N0112011201120112011201120112@Z = compat_noop
 	?w_fp32@?$writer_base_t@Viwriter@vfs@@@vfs@@QEAAXAEBM@Z = compat_wb_w_fp32
 	?w_fp32_q16@?$writer_base_t@Viwriter@vfs@@@vfs@@QEAAXMMM@Z = compat_wb_w_fp32_q16
 	?w_fp32_q8@?$writer_base_t@Viwriter@vfs@@@vfs@@QEAAXMMM@Z = compat_wb_w_fp32_q8

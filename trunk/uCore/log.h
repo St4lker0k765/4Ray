@@ -18,13 +18,14 @@ protected:
 	bool flush_forced;
 public:
 	str_shared fname;
-	u_vector<str_shared> strings;
+	u_vector32<str_shared, allocator_t, u32> strings;
 	u_vector<LogCallback> callbacks;
 	logger();
-	virtual ~logger();
+	~logger();
 	void add(const char* split);
 	void flush_to_hdd();
 };
+static_assert(sizeof(logger) == 128, "logger must be 128 bytes");
 
 extern logger* Log;
 extern UCORE_API string_path log_fname;

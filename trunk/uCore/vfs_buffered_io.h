@@ -56,7 +56,15 @@ namespace vfs
 	class UCORE_API db_file : public base_buffered_file, public gtl::intrusive_base
 	{
 	protected:
-		sb_file* _impl = nullptr;
+		void* db_handle = nullptr;
+		const int _not_packaged = 0;
+		int _io_finished = 0;
+		u8* pf_buffer = nullptr;
+		u32 pf_begin = 0;
+		u32 pf_end = 0;
+		volatile int pf_pending = 0;
+
+		void IO();
 	public:
 		db_file(const str_shared& fname, u32 bufsize, int not_packaged);
 		~db_file();
@@ -65,4 +73,5 @@ namespace vfs
 		void read(void* const dest, u32 size);
 		void seek(u32 offset_from_the_beginning);
 	};
+	static_assert(sizeof(db_file) == 104, "vfs::db_file must be 104 bytes");
 }

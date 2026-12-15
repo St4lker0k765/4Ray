@@ -213,9 +213,20 @@ int u_core::build_2033() const
 
 UCORE_API u_core core;
 UCORE_API str_shared g_levelname;
-volatile int urandom::simple::holdrand = 0;
 UCORE_API urandom::simple urandom::game(0);
 UCORE_API urandom::simple urandom::primary(0);
+
+// Explicit 2014 ABI container exports required by uCore_m.dll export table.
+template class UCORE_API allocator_t<4, 4>;
+template class UCORE_API allocator_t<1, 1>;
+template struct UCORE_API vector_base<allocator_t<4, 4>, u16>;
+template struct UCORE_API vector_base<allocator_t<1, 1>, u16>;
+template class UCORE_API uvector_base<4, 4, vector_base<allocator_t<4, 4>, u16>>;
+template class UCORE_API uvector_base<1, 1, vector_base<allocator_t<1, 1>, u16>>;
+template class UCORE_API u_vector_base<u32, vector_base<allocator_t<4, 4>, u16>>;
+template class UCORE_API u_vector_base<non_relocable_type, vector_base<allocator_t<1, 1>, u16>>;
+template class UCORE_API u_vector<u32, allocator_t, u16>;
+template class UCORE_API u_vector<non_relocable_type, allocator_t, u16>;
 
 UCORE_API bool g_debug = false;
 UCORE_API bool g_test = false;

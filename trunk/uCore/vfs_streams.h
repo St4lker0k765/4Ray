@@ -14,9 +14,8 @@ namespace vfs
 	class UCORE_API iwriter : public gtl::intrusive_base
 	{
 	protected:
-		u_stack<u32> chunk_pos{};
+		u_stack<u32, u_hvector<u32, 1, allocator_t, u16>> chunk_pos{};
 		str_shared f_name = "";
-		u64 _pad_writer_compat[2]{};
 	public:
 		virtual ~iwriter() = default;
 		void chunk_close();
@@ -483,7 +482,7 @@ namespace vfs
 	{
 	protected:
 		int hf;
-		//path_notifier::excluder _excluder;
+		void* _excluder_pad = nullptr;
 	public:
 		file_writer(const char* name)
 		{

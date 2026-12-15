@@ -9,8 +9,10 @@ struct UCORE_API u_token
 	int		id;
 };
 
+struct thread_unsafe_incdec {};
+
 // Fixed-size power-of-two ring buffer used by taskpool and mem_debugger queues.
-template <class T, const int shift>
+template <class T, const int shift, typename IncDec = thread_unsafe_incdec>
 struct circular_buffer
 {
 	static constexpr u32 capacity = 1u << shift;
@@ -19,7 +21,7 @@ struct circular_buffer
 	u32 readptr = 0;
 	u32 writeptr = 0;
 	u32 counter = 0;
-	std::array<T, capacity> buffer{};
+	u_sarray<T, capacity> buffer;
 
 	bool empty() const { return counter == 0; }
 
