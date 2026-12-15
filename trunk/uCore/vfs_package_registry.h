@@ -10,24 +10,14 @@ namespace vfs
 		{
 			str_shared name;
 
-			u64 flags;
-			u64 flags_;
-
-			u64 size_real;
-			u64 count;
-
-			u64 package;
-			u64 _;
-
-			u64 size_compressed;
-			u64 start;
-
-			u32 ptr;
-			u32 link_file;
-
-			u32 duplicates;
-			u32 link_layer;
+			union { u64 flags; u64 flags_; };
+			union { u64 size_real; u64 count; };
+			union { u64 package; u64 _; };
+			union { u64 size_compressed; u64 start; };
+			union { u32 ptr; u32 link_file; };
+			union { u32 duplicates; u32 link_layer; };
 		};
+		static_assert(sizeof(file) == 48, "vfs::package_registry::file must be 48 bytes");
 		struct package
 		{
 			str_shared name;
@@ -44,12 +34,12 @@ namespace vfs
 			u32 offset;
 		};
 	protected:
-		u_vector<file> files[8];
-		u_vector<file> duplicates;
+		u_vector32<file, allocator_t, u32> files[8];
+		u_vector32<file, allocator_t, u32> duplicates;
 		pointer pointers[8];
 
 		u32 _dlc_downloaded;
-		svector<package, 127> packages;
+		u_svector<package, 127, u16> packages;
 		u32 max_chunk_id;
 		volatile u32 max_downloaded_chunk_id;
 		guid guid_;

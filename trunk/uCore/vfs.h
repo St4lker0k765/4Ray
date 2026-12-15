@@ -47,11 +47,12 @@ namespace vfs
 	class db_file;
 	struct file 
 	{
-		u_string<32> name;
+		u_string<36> name;
 		u64 time_write;
 		u64 size;
 		u32 attrib;
 	};
+	static_assert(sizeof(file) == 72, "vfs::file must be 72 bytes");
 	struct UCORE_API iterator_file
 	{
 		string_path name{};
@@ -143,7 +144,8 @@ namespace vfs
 	UCORE_API vfs::ireader* ropen_os(vfs::ireader* result, char* fn);
 	// Opens file fn from package into result; optionally skips decompression (force_raw) and outputs uncompressed_size.
 	UCORE_API vfs::ireader* ropen_package(vfs::ireader* result, vfs::package_registry* package, const char* fn, bool force_raw, u32* uncompressed_size);
-	// Opens raw OS file without virtual path resolution into result.
+	// Opens raw OS/package file without decompression; returns {reader, uncompressed_size}.
+	UCORE_API pair<gtl::intrusive_ptr<vfs::ireader>, u32> ropen_raw(const char* fn);
 	UCORE_API vfs::ireader* ropen_raw(vfs::ireader* result, char* fn);
 	UCORE_API u64 test_package_permanent(const char* fn);
 	UCORE_API __time64_t to_time_t(const _SYSTEMTIME* st);

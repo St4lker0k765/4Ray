@@ -4,6 +4,16 @@
 
 namespace threading
 {
+	struct UCORE_API sectionprofiler : public spin_lock
+	{
+		u_svector<pair<const char*, float>, 512, u16> dirty;
+		u_svector<pair<const char*, float>, 64, u16> state;
+		u32 state_locks = 0;
+
+		void commit();
+	};
+	static_assert(sizeof(sectionprofiler) == 9280, "threading::sectionprofiler must be 9280 bytes");
+
 	class UCORE_API taskpool
 	{
 	protected:

@@ -236,7 +236,7 @@ __time64_t vfs::to_time_t(const _SYSTEMTIME* st)
 
 namespace
 {
-	bool match_wildcard_ci(const char* pattern, const char* str)
+	bool match_single_wildcard_ci(const char* pattern, const char* str)
 	{
 		if (!pattern || !*pattern || std::strcmp(pattern, "*") == 0 || std::strcmp(pattern, "*.*") == 0)
 			return true;
@@ -250,7 +250,7 @@ namespace
 					return true;
 				while (*str)
 				{
-					if (match_wildcard_ci(pattern, str))
+					if (match_single_wildcard_ci(pattern, str))
 						return true;
 					++str;
 				}
@@ -267,8 +267,33 @@ namespace
 		return *pattern == '\0' && *str == '\0';
 	}
 
+	bool match_wildcard_ci(const char* mask_list, const char* str)
+	{
+		if (!mask_list || !*mask_list)
+			return true;
+		const char* cur = mask_list;
+		while (*cur)
+		{
+			while (*cur == ',' || *cur == ';' || *cur == ' ')
+				++cur;
+			if (!*cur)
+				break;
+			char single[128]{};
+			size_t len = 0;
+			while (*cur && *cur != ',' && *cur != ';' && len + 1 < sizeof(single))
+				single[len++] = *cur++;
+			while (len > 0 && single[len - 1] == ' ')
+				--len;
+			single[len] = '\0';
+			if (match_single_wildcard_ci(single, str))
+				return true;
+		}
+		return false;
+	}
+
+	template <typename VecT>
 	void scan_os_dir(
-		u_vector<vfs::file>& dest,
+		VecT& dest,
 		const char* base_root,
 		const char* rel_dir,
 		const char* mask,
@@ -281,7 +306,12 @@ namespace
 		string_path search_dir{};
 		sz_cpy(search_dir, sizeof(search_dir), base_root);
 		if (rel_dir && *rel_dir)
+		{
+			const size_t blen = std::strlen(search_dir);
+			if (blen > 0 && search_dir[blen - 1] != '\\' && search_dir[blen - 1] != '/')
+				sz_cat(search_dir, sizeof(search_dir), "\\");
 			sz_cat(search_dir, sizeof(search_dir), rel_dir);
+		}
 
 		string_path query{};
 		sz_cpy(query, sizeof(query), search_dir);
@@ -311,10 +341,12 @@ namespace
 			}
 			sz_cat(rel_path, sizeof(rel_path), fd.name);
 
-			if ((is_dir && b_folders) || (!is_dir && b_files && match_wildcard_ci(mask, fd.name)))
+			if ((is_dir && b_folders) || (!is_dir && b_files && match_wildcard_ci(mask, rel_path)))
 			{
 				vfs::iterator_file it_file{};
 				sz_cpy(it_file.name, sizeof(it_file.name), rel_path);
+				if (is_dir)
+					sz_cat(it_file.name, sizeof(it_file.name), "\\");
 				for (char* p = it_file.name; *p; ++p)
 				{
 					if (*p >= 'A' && *p <= 'Z')
@@ -322,16 +354,17 @@ namespace
 				}
 				if (b_clamp_ext && !is_dir)
 				{
+					char* first_dot = nullptr;
 					const size_t nlen = std::strlen(it_file.name);
-					const size_t mlen = (mask && mask[0] == '*') ? std::strlen(mask + 1) : 0;
-					if (mlen > 0 && nlen >= mlen && _stricmp(it_file.name + nlen - mlen, mask + 1) == 0)
+					for (s32 k = static_cast<s32>(nlen) - 1; k >= 0; --k)
 					{
-						it_file.name[nlen - mlen] = '\0';
+						if (it_file.name[k] == '\\')
+							break;
+						if (it_file.name[k] == '.')
+							first_dot = &it_file.name[k];
 					}
-					else if (char* dot = std::strrchr(it_file.name, '.'))
-					{
-						*dot = '\0';
-					}
+					if (first_dot)
+						*first_dot = '\0';
 				}
 				it_file.time_write = fd.time_write;
 				it_file.size = fd.size;
@@ -401,10 +434,27 @@ u32 vfs::file_list(
 	int b_root_only,
 	fastdelegate::FastDelegate1<vfs::iterator_file&, int> cb)
 {
-	u_vector<vfs::file> tmp;
-	vfs::file_list(tmp, path, mask, b_files != 0, b_folders != 0, b_clamp_ext != 0, b_root_only != 0, cb ? &cb : nullptr);
-	for (const auto& f : tmp)
-		dest.push_back(f);
+	R_ASSERT(path);
+	R_ASSERT(b_files || b_folders);
+
+	string_path root_path{};
+	vfs::make_path(&root_path, path);
+	if (!vfs::folder_exists_os(path))
+		sz_cpy(root_path, sizeof(root_path), path);
+
+	u_vector32<vfs::file, allocator_t, u32> tmp;
+	scan_os_dir(tmp, root_path, "", mask, b_files != 0, b_folders != 0, b_clamp_ext != 0, b_root_only != 0, cb ? &cb : nullptr);
+	std::sort(tmp.begin(), tmp.end(), [](const vfs::file& a, const vfs::file& b) {
+		return std::strcmp(a.name.c_str(), b.name.c_str()) < 0;
+	});
+	tmp.erase(
+		std::unique(tmp.begin(), tmp.end(), [](const vfs::file& a, const vfs::file& b) {
+			return std::strcmp(a.name.c_str(), b.name.c_str()) == 0;
+		}),
+		tmp.end());
+	dest.reserve(dest.size() + tmp.size());
+	for (u32 i = 0; i < tmp.size(); ++i)
+		dest.push_back(tmp[i]);
 	return dest.size();
 }
 

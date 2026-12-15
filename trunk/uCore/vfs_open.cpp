@@ -128,6 +128,34 @@ intrusive_base* vfs::wopen_ex(intrusive_base* result, const char* fn)
 	return reinterpret_cast<intrusive_base*>(w);
 }
 
+pair<gtl::intrusive_ptr<vfs::ireader>, u32> vfs::ropen_raw(const char* fn)
+{
+	pair<gtl::intrusive_ptr<vfs::ireader>, u32> res;
+	res.second = 0;
+	if (!fn || !fn[0])
+		return res;
+	// Try OS file first (uncompressed).
+	res.first = vfs::ropen_os(fn);
+	if (res.first)
+	{
+		vfs::trace.file(fn);
+		return res;
+	}
+	// Fallback to mounted package (possibly LZ4-compressed).
+	if (vfs::registry_exists())
+	{
+		u32 usize = 0;
+		vfs::ireader* r = vfs::ropen_package(nullptr, nullptr, fn, true, &usize);
+		if (r)
+		{
+			res.first = r;
+			res.second = usize;
+			vfs::trace.file(fn);
+		}
+	}
+	return res;
+}
+
 vfs::ireader* vfs::ropen_raw(vfs::ireader* result, char* fn)
 {
 	vfs::ireader* opened = vfs::ropen_os(result, fn);

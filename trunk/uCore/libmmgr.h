@@ -13,7 +13,6 @@ protected:
 	{
 		void* ptr;
 	};
-	record* records = nullptr;
 	struct info
 	{
 		void* ptr;
@@ -25,16 +24,17 @@ protected:
 		u64 addr[12];
 		LPCSTR funcs[12];
 	};
-	info* infos = nullptr;
 	threading::spin_lock qlock;
 	circular_buffer<mem_debugger::info, 9> queue;
+	record* records = nullptr;
+	info* infos = nullptr;
 	u32 count;
 	u32 mopid;
 	int enabled;
 	int mt;
 public:
 	mem_debugger();
-	virtual ~mem_debugger();
+	~mem_debugger();
 
 	void _alloc(void* ptr, u32 size, const char* desc);
 	void _append(info* I);
@@ -69,15 +69,15 @@ protected:
 		poolreg();
 		~poolreg() {}
 	};
-	svector<u_memory::poolreg, 6> pools;
+	u_svector<u_memory::poolreg, 6> pools;
 	struct tstack 
 	{
 		u64 min;
 		u64 max;
 		u32 tid;
 	};
-	svector<tstack, 4096> tstacks;
-	threading::spin_lock tstats_locks;
+	u_svector<tstack, 4096> tstacks;
+	threading::spin_lock tstacks_lock;
 	mem_debugger* debug;
 	u32 stat_calls;
 public:
@@ -122,6 +122,8 @@ public:
 	void* xmem_realloc(void* ptr, u64 size, u64 align, const char* _);
 	char* xmem_realloc_aligned(char* ptr, u64 size, const char* _);
 };
+static_assert(sizeof(mem_debugger) == 110712, "mem_debugger must be 110712 bytes");
+static_assert(sizeof(u_memory) == 98664, "u_memory must be 98664 bytes");
 extern UCORE_API u_memory& memory();
 extern UCORE_API void xmem_check();
 
@@ -304,7 +306,7 @@ class UCORE_API suballocator
 {
 protected:
 	u32 memsize = 0;
-	svector<void*, 16> pools;
+	u_hvector<void*, 16, allocator_t, u16> pools;
 	void newpool();
 public:
 	explicit suballocator(u32 memsize_);
@@ -314,3 +316,4 @@ public:
 	void deallocate(void** pptr);
 	u32 stats() const;
 };
+static_assert(sizeof(suballocator) == 168, "suballocator must be 168 bytes");

@@ -56,7 +56,7 @@ namespace
 
 	inline float next_rand_unit(urandom::simple* R)
 	{
-		return R ? R->f() : urandom::simple::f();
+		return R ? R->f() : urandom::primary.f();
 	}
 }
 

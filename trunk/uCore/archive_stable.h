@@ -13,8 +13,8 @@ class archive_stable : public intrusive_base
 {
 protected:
 	u32 windex = 0;
-	u_map<str_shared, u32> whash[WHASH_SIZE];
-	u_vector<str_shared> rtable;
+	u_vector<pair<str_shared, u32>, allocator_t, u16> whash[WHASH_SIZE];
+	u_vector<str_shared, allocator_t, u16> rtable;
 public:
 	void check_end()
 	{
@@ -74,13 +74,15 @@ public:
 	{
 		const u32 crc_val = s._get() ? s._get()->crc : 0;
 		const u32 bucket = static_cast<u32>(crc2crc(crc_val) % WHASH_SIZE);
-		auto& map = whash[bucket];
-		const auto it = map.find(s);
-		if (it != map.end())
-			return it->second;
+		auto& vec = whash[bucket];
+		for (u32 i = 0; i < vec.size(); ++i)
+		{
+			if (vec[i].first == s)
+				return vec[i].second;
+		}
 
 		const u32 id = windex++;
-		map.emplace(s, id);
+		vec.push_back(pair<str_shared, u32>(s, id));
 		return id;
 	}
 
@@ -97,18 +99,18 @@ public:
 		w->chunk_close();
 		w->chunk_open(chunk_stable);
 
-		u_vector<std::pair<str_shared, u32>> entries;
+		u_vector<pair<str_shared, u32>> entries;
 		entries.reserve(windex);
 
 		for (u32 b = 0; b < WHASH_SIZE; ++b)
 		{
-			for (const auto& kv : whash[b])
-				entries.push_back(kv);
+			for (u32 i = 0; i < whash[b].size(); ++i)
+				entries.push_back(whash[b][i]);
 			whash[b].clear();
 		}
 
 		std::sort(entries.begin(), entries.end(),
-			[](const std::pair<str_shared, u32>& a, const std::pair<str_shared, u32>& b)
+			[](const pair<str_shared, u32>& a, const pair<str_shared, u32>& b)
 			{
 				return a.second < b.second;
 			});
@@ -124,3 +126,4 @@ public:
 		w->chunk_close();
 	}
 };
+static_assert(sizeof(archive_stable) == 2008, "archive_stable must be 2008 bytes");

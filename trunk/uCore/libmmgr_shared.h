@@ -1,6 +1,5 @@
 #pragma once
 
-#pragma pack(push,4)
 //////////////////////////////////////////////////////////////////////////
 typedef const char* str_c;
 //////////////////////////////////////////////////////////////////////////
@@ -182,12 +181,14 @@ protected:
 public:
 	smem_container();
 	smem_container(const smem_container* other);
-	virtual ~smem_container();
+	~smem_container();
 
 	void clean();
 	smem_value* dock(u32 crc, u32 count, u32 elen, void* ptr, const char* _);
 	void integrity() {}
 };
+static_assert(sizeof(str_container) == 104, "str_container must be 104 bytes");
+static_assert(sizeof(smem_value) == 32, "smem_value must be 32 bytes");
+static_assert(sizeof(smem_container) == 80, "smem_container must be 80 bytes");
 
 UCORE_API extern smem_container* g_shared_memory_container;
-#pragma pack(pop)

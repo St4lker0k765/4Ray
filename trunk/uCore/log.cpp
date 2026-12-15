@@ -37,14 +37,9 @@ void log_unlock()
 
 u_vector32<str_shared, allocator_t, u32>& log_file()
 {
-    static u_vector32<str_shared, allocator_t, u32> s_log_strings;
-    s_log_strings.clear();
-    if (Log)
-    {
-        for (u32 i = 0; i < Log->strings.size(); ++i)
-            s_log_strings.push_back(Log->strings[i]);
-    }
-    return s_log_strings;
+    if (!Log)
+        Log = new logger();
+    return Log->strings;
 }
 
 void log_create(bool no_log)
@@ -167,14 +162,12 @@ u32 build_number()
     return build_id;
 }
 
-logger::logger()
+logger::logger() : threading::mutex("log")
 {
     fname._set("");
     strings.clear();
     callbacks.clear();
-
-    threading::mutex("log");
-    flush_forced = strstr(core.params(), "-forcelog ");
+    flush_forced = strstr(core.params(), "-forcelog ") != nullptr;
 }
 
 logger::~logger()
@@ -203,26 +196,28 @@ void logger::add(const char* split)
 
 void logger::flush_to_hdd()
 {
-    if (fname.size())
+    static thread_local bool s_flushing = false;
+    if (s_flushing || !fname.size())
+        return;
+    s_flushing = true;
+    if (!flush_forced)
     {
-        if (!flush_forced)
-        {
-            rlog("*** Test build. uCore_m   ***");
-            rlog("log flushed to [%s]", fname.c_str());
-            rlog("%s build %d[SVN=%s], %s, %s\n", "uCore :: 4A platform", build_number(), core.game_version.c_str(), __DATE__, __TIME__);
-        }
-
-        lock();
-        vfs::iwriter* f = vfs::wopen_os(nullptr, fname.c_str());
-        if (f)
-        {
-            for (int i = 0; i < strings.size(); i++)
-            {
-                f->w_string(strings[i].c_str());
-            }
-            delete f;
-        }
-        unlock();
+        rlog("*** Test build. uCore_m   ***");
+        rlog("log flushed to [%s]", fname.c_str());
+        rlog("%s build %d[SVN=%s], %s, %s\n", "uCore :: 4A platform", build_number(), core.game_version.c_str(), __DATE__, __TIME__);
     }
+
+    lock();
+    vfs::iwriter* f = vfs::wopen_os(nullptr, fname.c_str());
+    if (f)
+    {
+        for (u32 i = 0; i < strings.size(); i++)
+        {
+            f->w_string(strings[i].c_str());
+        }
+        delete f;
+    }
+    unlock();
+    s_flushing = false;
 }
 logger* Log = nullptr;

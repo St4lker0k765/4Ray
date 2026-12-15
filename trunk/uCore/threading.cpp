@@ -221,7 +221,14 @@ thread_check_first_usage& thread_check_first_usage::operator=(const thread_check
 }
 void thread_check_first_usage::validate() const {}
 
-thread_check_first_usage_nolock::thread_check_first_usage_nolock() = default;
+thread_check_first_usage_nolock::thread_check_first_usage_nolock() : _tid(0) {}
+thread_check_first_usage_nolock::thread_check_first_usage_nolock(const thread_check_first_usage_nolock& other) : _tid(other._tid) {}
+thread_check_first_usage_nolock& thread_check_first_usage_nolock::operator=(const thread_check_first_usage_nolock& other)
+{
+	_tid = other._tid;
+	return *this;
+}
+void thread_check_first_usage_nolock::validate() const {}
 
 threading::taskpool::taskpool() : access("taskpool"), access_s("taskpool_s") {}
 threading::taskpool::taskpool(const taskpool&) : access("taskpool"), access_s("taskpool_s") {}

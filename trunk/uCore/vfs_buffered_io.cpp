@@ -143,33 +143,90 @@ void vfs::sb_file::read(void* const dest, u32 size)
 	}
 }
 
-vfs::db_file::db_file(const str_shared& fname, u32 bufsize, int not_packaged)
-	: base_buffered_file(fname)
+void vfs::db_file::IO()
 {
-	_impl = new sb_file(fname, bufsize, nullptr, not_packaged);
-	f_size = _impl->length();
+	if (!db_handle || f_size == 0)
+		return;
+	const u32 aligned = offset & ~(BLKALIGN - 1u);
+	w_offset = aligned;
+	rblock(
+		static_cast<vfs::x_reader*>(db_handle),
+		f_size,
+		buffer,
+		buffer_size,
+		aligned,
+		static_cast<s32>(aligned + buffer_size),
+		f_offset,
+		_not_packaged,
+		fn.c_str());
+	_io_finished = 1;
+}
+
+vfs::db_file::db_file(const str_shared& fname, u32 bufsize, int not_packaged)
+	: base_buffered_file(fname), _not_packaged(not_packaged)
+{
+	R_ASSERT(bufsize && (bufsize % BLKALIGN) == 0);
+	buffer_size = bufsize;
+	buffer = reinterpret_cast<u8*>(memory().xmem_realloc(nullptr, bufsize, 0x80u, "file-buffer"));
+	pf_buffer = reinterpret_cast<u8*>(memory().xmem_realloc(nullptr, bufsize, 0x80u, "file-buffer"));
+	offset = 0;
+	w_offset = 0x7FFFFFFF;
+	db_handle = rblock_init(fn.c_str(), &f_offset, &f_size, _not_packaged);
+	handle = db_handle;
+	if (db_handle)
+		IO();
 }
 
 vfs::db_file::~db_file()
 {
-	delete _impl;
-	_impl = nullptr;
+	while (pf_pending)
+		threading::yield(1u);
+	if (buffer)
+	{
+		memory().xmem_realloc(reinterpret_cast<char*>(buffer), 0, 0x80u, "file-buffer");
+		buffer = nullptr;
+	}
+	if (pf_buffer)
+	{
+		memory().xmem_realloc(reinterpret_cast<char*>(pf_buffer), 0, 0x80u, "file-buffer");
+		pf_buffer = nullptr;
+	}
+	if (auto* xr = static_cast<vfs::x_reader*>(db_handle))
+	{
+		xr->close();
+		delete xr;
+		db_handle = nullptr;
+		handle = nullptr;
+	}
 }
 
 void vfs::db_file::advance(u32 size)
 {
-	_impl->advance(size);
-	offset = _impl->tell();
+	seek(offset + size);
 }
 
 void vfs::db_file::read(void* const dest, u32 size)
 {
-	_impl->read(dest, size);
-	offset = _impl->tell();
+	if (!size || !db_handle)
+		return;
+	R_ASSERT(offset + size <= f_size);
+	u8* dst = static_cast<u8*>(dest);
+	u32 remaining = size;
+	while (remaining > 0)
+	{
+		if (offset < w_offset || offset >= w_offset + buffer_size)
+			IO();
+		const u32 buf_off = offset - w_offset;
+		const u32 chunk = std::min(remaining, buffer_size - buf_off);
+		std::memcpy(dst, buffer + buf_off, chunk);
+		offset += chunk;
+		dst += chunk;
+		remaining -= chunk;
+	}
 }
 
 void vfs::db_file::seek(u32 offset_from_the_beginning)
 {
-	_impl->seek(offset_from_the_beginning);
-	offset = _impl->tell();
+	R_ASSERT(offset_from_the_beginning <= f_size);
+	offset = offset_from_the_beginning;
 }
