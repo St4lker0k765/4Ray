@@ -1,0 +1,44 @@
+name: Build
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ x64, Win32 ]
+    env:
+      SOLUTION: trunk/uEngine.slnx
+      CONFIGURATION: VC26_release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build
+        shell: pwsh
+        run: >
+          msbuild $env:SOLUTION
+          /m /nologo /v:m
+          /p:Configuration=$env:CONFIGURATION
+          /p:Platform=${{ matrix.platform }}
+          /p:PlatformToolset=v145
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: 4Ray-${{ env.CONFIGURATION }}-${{ matrix.platform }}
+          path: |
+            trunk/**/*.exe
+            trunk/**/*.dll
+            trunk/**/*.pdb
+          if-no-files-found: warn

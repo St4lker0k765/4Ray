@@ -252,8 +252,8 @@ public:
 	Fvector2 r_vec2f(u64 fl, const char* key) override;
 	Fvector3 r_vec3f(u64 fl, const char* key) override;
 	Fvector4 r_vec4f(u64 fl, const char* key) override;
-	Fvector2 r_ang2f(u64 fl, const char* key) override { return r_vec2f(fl, key); }
-	Fvector3 r_ang3f(u64 fl, const char* key) override { return r_vec3f(fl, key); }
+	Fvector2 r_ang2f(u64 fl, const char* key) override { Fvector2 v = r_vec2f(fl, key); v.x = deg2rad(v.x); v.y = deg2rad(v.y); return v; }
+	Fvector3 r_ang3f(u64 fl, const char* key) override { Fvector3 v = r_vec3f(fl, key); v.x = deg2rad(v.x); v.y = deg2rad(v.y); v.z = deg2rad(v.z); return v; }
 	Fvector4 r_color(u64 fl, const char* key) override { return r_vec4f(fl, key); }
 	u32 r_color_u32(u64 fl, const char* key) override;
 	Ivector3 r_vec3i(u64 fl, const char* key) override;
@@ -265,9 +265,9 @@ public:
 	float r_fp32(u64 fl, const char* key) override;
 	float r_fp32_q16(u64 fl, const char* key, float, float) override { return r_fp32(fl, key); }
 	float r_fp32_q8(u64 fl, const char* key, float, float) override { return r_fp32(fl, key); }
-	float r_angle(u64 fl, const char* key) override { return r_fp32(fl, key); }
-	float r_angle16(u64 fl, const char* key) override { return r_fp32(fl, key); }
-	float r_angle8(u64 fl, const char* key) override { return r_fp32(fl, key); }
+	float r_angle(u64 fl, const char* key) override { return deg2rad(r_fp32(fl, key)); }
+	float r_angle16(u64 fl, const char* key) override { return r_angle(fl, key); }
+	float r_angle8(u64 fl, const char* key) override { return r_angle(fl, key); }
 	Fvector3 r_dir(u64 fl, const char* key) override { return r_vec3f(fl, key); }
 	flags8 r_flags(u64 fl, const char* key, const u_quadra*) override { return flags8{ r_u8(fl, key) }; }
 	flags16 r_flags16(u64 fl, const char* key, const u_quadra*) override { return flags16{ r_u16(fl, key) }; }
