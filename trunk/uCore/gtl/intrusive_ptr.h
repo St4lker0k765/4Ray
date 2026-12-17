@@ -1,4 +1,5 @@
 #pragma once
+#include <new>
 
 #include "object_type_traits.h"
 #include "../u_vector_base.h"
@@ -173,6 +174,15 @@ class UCORE_API intrusive_base_pool : public gtl::intrusive_base
 {
 public:
 	intrusive_base_pool();
+
+	static void* operator new(size_t size);
+	static void* operator new(size_t size, std::align_val_t align);
+	static void* operator new(size_t, void* ptr) noexcept { return ptr; }
+	static void* operator new(size_t, std::align_val_t, void* ptr) noexcept { return ptr; }
+	static void operator delete(void* ptr);
+	static void operator delete(void* ptr, std::align_val_t) noexcept;
+	static void operator delete(void*, void*) noexcept {}
+	static void operator delete(void*, std::align_val_t, void*) noexcept {}
 
 	template <typename T>
 	static inline void _release(T* object)

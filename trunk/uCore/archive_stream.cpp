@@ -37,6 +37,28 @@ void archive_stream_impl::destroy_me()
 }
 
 intrusive_base_pool::intrusive_base_pool() = default;
+void* intrusive_base_pool::operator new(size_t size)
+{
+	return memory().main_realloc(nullptr, size, 8, "C++ new", false);
+}
+
+void* intrusive_base_pool::operator new(size_t size, std::align_val_t align)
+{
+	return memory().main_realloc(nullptr, size, static_cast<u64>(align), "C++ new", false);
+}
+
+void intrusive_base_pool::operator delete(void* ptr)
+{
+	if (ptr)
+		memory().main_realloc(ptr, 0, 4, "C++ delete", false);
+}
+
+void intrusive_base_pool::operator delete(void* ptr, std::align_val_t) noexcept
+{
+	if (ptr)
+		memory().main_realloc(ptr, 0, 4, "C++ delete", false);
+}
+
 intrusive_base_pool::~intrusive_base_pool() = default;
 
 archive_manager* archive_manager::instance = nullptr;
@@ -44,7 +66,10 @@ archive_manager::~archive_manager() = default;
 
 archive::archive() = default;
 archive::~archive() = default;
-void archive::destroy_me() {}
+void archive::destroy_me()
+{
+	delete this;
+}
 
 void* create_archive_array_stream(u32 size)
 {

@@ -482,6 +482,16 @@ vfs::istorage::~istorage()
 	freemem();
 }
 
+u8* vfs::istorage::release()
+{
+	u8* ptr = _data;
+	_data = nullptr;
+	__pointer = nullptr;
+	__mem_size = 0;
+	__file_size = 0;
+	return ptr;
+}
+
 int vfs::istorage::write(const char* fn, int /*flag*/)
 {
 	if (!fn || !*fn || !__data || !*_data)
@@ -489,7 +499,7 @@ int vfs::istorage::write(const char* fn, int /*flag*/)
 	vfs::iwriter* w = vfs::wopen_os(nullptr, fn);
 	if (!w)
 		return 0;
-	w->w(*__data, static_cast<u64>(size()));
+	w->w(*__data, static_cast<u32>(size()));
 	delete w;
 	return 1;
 }

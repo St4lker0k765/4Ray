@@ -237,15 +237,25 @@ threading::taskpool& threading::taskpool::operator=(const taskpool&) { return *t
 
 void threading::taskpool::add(const fastdelegate::FastDelegate<void()>& t, int realtime)
 {
+	const bool is_rt = (realtime & 1) != 0;
+	const bool is_head = (realtime & 2) != 0;
 	while (true)
 	{
 		access.lock();
-		const bool enqueued = realtime ? queue_r.write_tail(&t) : queue_n.write_tail(&t);
+		bool enqueued = false;
+		if (is_rt)
+			enqueued = is_head ? queue_r.write_head(&t) : queue_r.write_tail(&t);
+		else
+			enqueued = is_head ? queue_n.write_head(&t) : queue_n.write_tail(&t);
 		access.unlock();
 		if (enqueued)
 			break;
-		++num_overflows;
-		if (!execute_nrm())
+		_InterlockedIncrement(reinterpret_cast<volatile long*>(&num_overflows));
+		if (queue_r.counter + queue_n.counter)
+			execute_nrm();
+		else if (queue_s.counter)
+			execute_sep();
+		else
 			yield(1);
 	}
 	if (num_waiters)
@@ -263,22 +273,28 @@ void threading::taskpool::add_sep(const fastdelegate::FastDelegate<void()>& t)
 
 bool threading::taskpool::empty()
 {
-	return queue_r.counter == 0 && queue_n.counter == 0 && queue_s.counter == 0;
+	access.lock();
+	const bool is_empty = (queue_r.counter == 0 && queue_n.counter == 0);
+	access.unlock();
+	return is_empty;
 }
 
 bool threading::taskpool::execute_nrm()
 {
 	fastdelegate::FastDelegate<void()> fn;
-	bool has = false;
+	_InterlockedIncrement(reinterpret_cast<volatile long*>(&inprogress));
 	access.lock();
-	if (queue_r.counter)
-		has = queue_r.read(&fn);
-	else if (queue_n.counter)
+	bool has = false;
+	if (!queue_r.read(&fn))
 		has = queue_n.read(&fn);
+	else
+		has = true;
 	access.unlock();
 	if (!has)
+	{
+		_InterlockedDecrement(reinterpret_cast<volatile long*>(&inprogress));
 		return false;
-	_InterlockedIncrement(reinterpret_cast<volatile long*>(&inprogress));
+	}
 	if (fn)
 		fn();
 	_InterlockedDecrement(reinterpret_cast<volatile long*>(&inprogress));
@@ -322,6 +338,22 @@ namespace
 		auto* pool = static_cast<threading::taskpool*>(arg);
 		pool->_worker_loop();
 	}
+
+	void* delegate_this(const fastdelegate::FastDelegate<void()>& d)
+	{
+		static_assert(sizeof(fastdelegate::FastDelegate<void()>) == 16, "FastDelegate<void()> must be 16 bytes");
+		void* p = nullptr;
+		std::memcpy(&p, &d, sizeof(p));
+		return p;
+	}
+
+	void* delegate_func(const fastdelegate::FastDelegate<void()>& d)
+	{
+		static_assert(sizeof(fastdelegate::FastDelegate<void()>) == 16, "FastDelegate<void()> must be 16 bytes");
+		void* p = nullptr;
+		std::memcpy(&p, reinterpret_cast<const u8*>(&d) + sizeof(void*), sizeof(p));
+		return p;
+	}
 }
 
 void threading::taskpool::_worker_loop()
@@ -338,8 +370,26 @@ void threading::taskpool::_worker_loop()
 	_InterlockedDecrement(reinterpret_cast<volatile long*>(&exit_counter));
 }
 
-int threading::taskpool::exist(const fastdelegate::FastDelegate<void()>& /*t*/, int /*realtime*/) { return 0; }
-int threading::taskpool::exist(void* /*obj*/, int /*realtime*/) { return 0; }
+int threading::taskpool::exist(const fastdelegate::FastDelegate<void()>& t, int realtime)
+{
+	access.lock();
+	const int res = realtime
+		? queue_r.exist_if([&](const fastdelegate::FastDelegate<void()>& e) { return e == t; })
+		: queue_n.exist_if([&](const fastdelegate::FastDelegate<void()>& e) { return e == t; });
+	access.unlock();
+	return res;
+}
+
+int threading::taskpool::exist(void* obj, int realtime)
+{
+	access.lock();
+	const int res = realtime
+		? queue_r.exist_if([&](const fastdelegate::FastDelegate<void()>& e) { return delegate_this(e) == obj; })
+		: queue_n.exist_if([&](const fastdelegate::FastDelegate<void()>& e) { return delegate_this(e) == obj; });
+	access.unlock();
+	return res;
+}
+
 void threading::taskpool::exitworkers()
 {
 	exit_flag = 1;
@@ -347,10 +397,42 @@ void threading::taskpool::exitworkers()
 	while (exit_counter > 0)
 		yield(1);
 }
+
 int threading::taskpool::overflows() { return num_overflows; }
-u32 threading::taskpool::remove(const fastdelegate::FastDelegate<void()>& /*t*/, int /*realtime*/) { return 0; }
-u32 threading::taskpool::remove(void* /*obj*/, int /*realtime*/) { return 0; }
-u32 threading::taskpool::remove_func(const fastdelegate::FastDelegate<void()>& /*t*/, int /*realtime*/) { return 0; }
+
+u32 threading::taskpool::remove(const fastdelegate::FastDelegate<void()>& t, int realtime)
+{
+	access.lock();
+	if (realtime)
+		queue_r.for_each([&](fastdelegate::FastDelegate<void()>& e) { if (e == t) e.clear(); });
+	else
+		queue_n.for_each([&](fastdelegate::FastDelegate<void()>& e) { if (e == t) e.clear(); });
+	access.unlock();
+	return 0;
+}
+
+u32 threading::taskpool::remove(void* obj, int realtime)
+{
+	access.lock();
+	if (realtime)
+		queue_r.for_each([&](fastdelegate::FastDelegate<void()>& e) { if (delegate_this(e) == obj) e.clear(); });
+	else
+		queue_n.for_each([&](fastdelegate::FastDelegate<void()>& e) { if (delegate_this(e) == obj) e.clear(); });
+	access.unlock();
+	return 0;
+}
+
+u32 threading::taskpool::remove_func(const fastdelegate::FastDelegate<void()>& t, int realtime)
+{
+	void* const fn_ptr = delegate_func(t);
+	access.lock();
+	if (realtime)
+		queue_r.for_each([&](fastdelegate::FastDelegate<void()>& e) { if (delegate_func(e) == fn_ptr) e.clear(); });
+	else
+		queue_n.for_each([&](fastdelegate::FastDelegate<void()>& e) { if (delegate_func(e) == fn_ptr) e.clear(); });
+	access.unlock();
+	return 0;
+}
 void threading::taskpool::spawnworkers()
 {
 	if (exit_counter > 0)

@@ -14,12 +14,13 @@ UCORE_API u_vector32<str_shared, allocator_t, u32>& log_file();
 
 class UCORE_API logger : public threading::mutex
 {
-protected:
-	bool flush_forced;
 public:
 	str_shared fname;
 	u_vector32<str_shared, allocator_t, u32> strings;
 	u_vector<LogCallback> callbacks;
+protected:
+	bool flush_forced;
+public:
 	logger();
 	~logger();
 	void add(const char* split);

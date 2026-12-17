@@ -27,7 +27,7 @@ namespace vfs
 		virtual bool valid() = 0;
 		virtual void seek(u32 pos) = 0;
 		virtual u32 tell() = 0;
-		virtual void w(const void* ptr, u64 count) = 0;
+		virtual void w(const void* ptr, u32 count) = 0;
 		virtual void space(u32) {}
 		inline void w1(const void* ptr) { w(ptr, 1); }
 		inline void w12(const void* ptr) { w(ptr, 12); }
@@ -68,7 +68,7 @@ namespace vfs
 			if (len > 0)
 			{
 				const size_t clamped = (static_cast<size_t>(len) < sizeof(buf)) ? static_cast<size_t>(len) : (sizeof(buf) - 1);
-				w(buf, static_cast<u64>(clamped));
+				w(buf, static_cast<u32>(clamped));
 			}
 		}
 
@@ -112,21 +112,21 @@ namespace vfs
 		inline void w_string(const char* p)
 		{
 			const char* s = p ? p : "";
-			w(s, strlen(s));
+			w(s, static_cast<u32>(strlen(s)));
 			w_u8(13);
 			w_u8(10);
 		}
 		void w_stringz(const char* p)
 		{
 			const char* s = p ? p : "";
-			w(s, strlen(s) + 1);
+			w(s, static_cast<u32>(strlen(s) + 1));
 		}
 		void w_stringz(str_shared& p)
 		{
 			const char* s = *p ? *p : "";
-			w(s, strlen(s) + 1);
+			w(s, static_cast<u32>(strlen(s) + 1));
 		}
-		void w_stringz(u_string<32>& p) { w(p.c_str() ? p.c_str() : "", p.size()); w_u8(0); }
+		void w_stringz(u_string<32>& p) { w(p.c_str() ? p.c_str() : "", static_cast<u32>(p.size())); w_u8(0); }
 
 		inline void w_u16(u16 v) { w(&v, sizeof(v)); }
 		inline void w_u32(u32 v) { w(&v, sizeof(v)); }
@@ -307,15 +307,16 @@ namespace vfs
 	{
 	protected:
 		u8** __data = nullptr;
-		u8* _data = nullptr;
 		u8* __pointer = nullptr;
 		int __mem_size = 0;
 		int __file_size = 0;
+		u8* _data = nullptr;
 	public:
 		istorage();
 		istorage(u32 size, bool exact);
 		istorage(u8* buf, u32 size);
 		virtual ~istorage();
+		u8* release();
 		int write(const char* fn, int flag);
 
 		// Computes 128-byte-aligned capacity >= req_mem_size by scaling cur_mem_size by mul/div.
@@ -455,7 +456,7 @@ namespace vfs
 			R_ASSERT(__pointer >= *__data);
 			return static_cast<u32>(__pointer - *__data);
 		}
-		void w(const void* ptr, u64 count) override
+		void w(const void* ptr, u32 count) override
 		{
 			if (!count)
 				return;
@@ -474,8 +475,15 @@ namespace vfs
 			if (static_cast<int>(size + 16u) > __mem_size)
 				reserve_cold(static_cast<int>(size + 16u), 1, 0);
 		}
+		static void check_layout()
+		{
+			static_assert(sizeof(istorage) == 104, "vfs::istorage size mismatch");
+			static_assert(offsetof(istorage, __pointer) == 0x50, "istorage::__pointer offset mismatch");
+			static_assert(offsetof(istorage, __mem_size) == 0x58, "istorage::__mem_size offset mismatch");
+			static_assert(offsetof(istorage, __file_size) == 0x5C, "istorage::__file_size offset mismatch");
+			static_assert(offsetof(istorage, _data) == 0x60, "istorage::_data offset mismatch");
+		}
 	};
-	static_assert(sizeof(istorage) == 104, "vfs::istorage size mismatch");
 
 	// Unbuffered OS file writer backed by a CRT file descriptor.
 	class file_writer : public iwriter
@@ -517,14 +525,12 @@ namespace vfs
 		{
 			return hf > 0;
 		}
-		virtual void w(const void* _ptr, u64 count) override
+		virtual void w(const void* _ptr, u32 count) override
 		{
 			R_ASSERT(hf > 0);
 			if (count)
 			{
 				R_ASSERT(_ptr);
-				R_ASSERT(count <= UINT_MAX);
-
 				int res = _write(hf, _ptr, static_cast<unsigned int>(count));
 				R_ASSERT2(res == static_cast<int>(count), "Can't write mem block to file. Disk maybe full.");
 			}

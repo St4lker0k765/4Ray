@@ -52,7 +52,7 @@ EXPORTS
 	?vec_y@@3U_vector@@B = ?vec_y@@3V_vector@@B DATA
 	?vec_z@@3U_vector@@B = ?vec_z@@3V_vector@@B DATA
 	?vec_zero@@3U_vector@@B = ?vec_zero@@3V_vector@@B DATA
-	?w@?$istorage_t@V?$storage_data_t@Uxmem_allocator@vfs@@@vfs@@@vfs@@UEAAXPEBXI@Z = ?w@istorage@vfs@@UEAAXPEBX_K@Z
+	?w@?$istorage_t@V?$storage_data_t@Uxmem_allocator@vfs@@@vfs@@@vfs@@UEAAXPEBXI@Z = ?w@istorage@vfs@@UEAAXPEBXI@Z
 	?w_angle16@?$writer_base_t@Viwriter@vfs@@@vfs@@QEAAXM@Z = compat_wb_w_angle16
 	?w_angle8@?$writer_base_t@Viwriter@vfs@@@vfs@@QEAAXM@Z = compat_wb_w_angle8
 	?w_fp32@?$writer_base_t@Viwriter@vfs@@@vfs@@QEAAXAEBM@Z = compat_wb_w_fp32
