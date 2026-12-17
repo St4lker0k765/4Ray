@@ -52,13 +52,14 @@ void u_platform::initialize_end()
 
 	cycles.overhead = 0;
 	cycles.per_second = 1000 * (get_clocks() - temp_start_clk) / (timeGetTime() - temp_start_timer);
-	u64 overhead;
+	const u64 dummy_overhead = 0;
 	for (u64 i = 64; i > 0; i--)
 	{
-		overhead = ((get_clocks() << 32) | get_clocks()) + cycles.overhead - get_clocks();
-		cycles.overhead = overhead;
+		volatile u64 start = get_clocks();
+		u64 end = get_clocks();
+		cycles.overhead += end - start - dummy_overhead;
 	}
-	cycles.overhead = overhead >> 6;
+	cycles.overhead >>= 6;
 
 	SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
 	urandom::primary.seed(timeGetTime());

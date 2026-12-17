@@ -140,7 +140,12 @@ extern UCORE_API const Fmatrix compat_m4f_identity{
 	0.0f, 0.0f, 1.0f, 0.0f,
 	0.0f, 0.0f, 0.0f, 1.0f
 };
-extern UCORE_API const Fmatrix compat_m4f_zero{};
+extern UCORE_API const Fmatrix compat_m4f_zero{
+	0.0f, 0.0f, 0.0f, 0.0f,
+	0.0f, 0.0f, 0.0f, 0.0f,
+	0.0f, 0.0f, 0.0f, 0.0f,
+	0.0f, 0.0f, 0.0f, 1.0f
+};
 
 static_assert(sizeof(u_hvector<archive_text_internal::entry, 256, allocator_t, u32>) == 6176, "u_hvector size mismatch");
 
@@ -339,8 +344,8 @@ extern UCORE_API const _vec3<float> v3f_z{ 0.0f, 0.0f, 1.0f };
 extern UCORE_API const _vec3<float> v3f_zero{ 0.0f, 0.0f, 0.0f };
 extern UCORE_API const _vec4<float> v4f_one{ 1.0f, 1.0f, 1.0f, 1.0f };
 
-extern UCORE_API const _vector vec_invalid{ 3.402823466e+38F, 3.402823466e+38F, 3.402823466e+38F, 0.0f };
-extern UCORE_API const _vector vec_maximum{ 3.402823466e+38F, 3.402823466e+38F, 3.402823466e+38F, 0.0f };
+extern UCORE_API const _vector vec_invalid{ 3.402823466e+38F, 3.402823466e+38F, 3.402823466e+38F, 3.402823466e+38F };
+extern UCORE_API const _vector vec_maximum{ 3.402823466e+38F, 3.402823466e+38F, 3.402823466e+38F, 3.402823466e+38F };
 extern UCORE_API const _vector vec_one{ 1.0f, 1.0f, 1.0f, 1.0f };
 extern UCORE_API const _vector vec_w{ 0.0f, 0.0f, 0.0f, 1.0f };
 extern UCORE_API const _vector vec_x{ 1.0f, 0.0f, 0.0f, 0.0f };

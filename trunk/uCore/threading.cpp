@@ -186,6 +186,8 @@ namespace
 		auto fn = ctx->func;
 		void* arg = ctx->arg;
 		delete ctx;
+		threading::_initialize_cpu_thread();
+		timeBeginPeriod(1);
 		if (fn)
 			fn(arg);
 		return 0;

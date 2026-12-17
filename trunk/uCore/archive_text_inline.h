@@ -113,9 +113,9 @@ inline NumT archive_text<Derived, Base>::r_num(const archive_text_internal::entr
 	NumT res{};
 	if constexpr (std::is_same_v<NumT, float>)
 	{
-		double d = 0.0;
-		sscanf_s(buf, "%lf", &d);
-		res = static_cast<float>(d);
+		u32 bits = 0;
+		sscanf_s(buf, format, &bits);
+		std::memcpy(&res, &bits, sizeof(res));
 	}
 	else if constexpr (std::is_same_v<NumT, int> || std::is_same_v<NumT, s32>)
 	{
@@ -244,7 +244,7 @@ inline float archive_text<Derived, Base>::r_fp32(u64 fl, const char* key)
 			return this->_default_arch_s->r_fp32(fl, key);
 		R_ASSERT2(false, key ? key : "can't find key");
 	}
-	return r_num<float>(entries()[idx], "%f");
+	return r_num<float>(entries()[idx], "%u");
 }
 
 template <typename Derived, typename Base>
@@ -259,7 +259,7 @@ inline Fvector2 archive_text<Derived, Base>::r_vec2f(u64 fl, const char* key)
 	}
 	const auto& ents = entries();
 	R_ASSERT(ents[idx].subvalue >= 2);
-	return Fvector2{ r_num<float>(ents[idx + 1], "%f"), r_num<float>(ents[idx + 2], "%f") };
+	return Fvector2{ r_num<float>(ents[idx + 1], "%u"), r_num<float>(ents[idx + 2], "%u") };
 }
 
 template <typename Derived, typename Base>
@@ -269,9 +269,9 @@ inline Fvector3 archive_text<Derived, Base>::r_vec3f_idx(u32 idx, const char* ke
 	const auto& ents = entries();
 	R_ASSERT(ents[idx].subvalue >= 3);
 	return Fvector3{
-		r_num<float>(ents[idx + 1], "%f"),
-		r_num<float>(ents[idx + 2], "%f"),
-		r_num<float>(ents[idx + 3], "%f")
+		r_num<float>(ents[idx + 1], "%u"),
+		r_num<float>(ents[idx + 2], "%u"),
+		r_num<float>(ents[idx + 3], "%u")
 	};
 }
 
@@ -301,10 +301,10 @@ inline Fvector4 archive_text<Derived, Base>::r_vec4f(u64 fl, const char* key)
 	const auto& ents = entries();
 	R_ASSERT(ents[idx].subvalue >= 4);
 	return Fvector4{
-		r_num<float>(ents[idx + 1], "%f"),
-		r_num<float>(ents[idx + 2], "%f"),
-		r_num<float>(ents[idx + 3], "%f"),
-		r_num<float>(ents[idx + 4], "%f")
+		r_num<float>(ents[idx + 1], "%u"),
+		r_num<float>(ents[idx + 2], "%u"),
+		r_num<float>(ents[idx + 3], "%u"),
+		r_num<float>(ents[idx + 4], "%u")
 	};
 }
 
@@ -444,10 +444,10 @@ inline Fmatrix archive_text<Derived, Base>::r_pose(u64 fl, const char* key)
 	}
 	const auto& ents = entries();
 	R_ASSERT(ents[idx].subvalue >= 12);
-	res.i.set(r_num<float>(ents[idx + 1], "%f"), r_num<float>(ents[idx + 2], "%f"), r_num<float>(ents[idx + 3], "%f"));
-	res.j.set(r_num<float>(ents[idx + 4], "%f"), r_num<float>(ents[idx + 5], "%f"), r_num<float>(ents[idx + 6], "%f"));
-	res.k.set(r_num<float>(ents[idx + 7], "%f"), r_num<float>(ents[idx + 8], "%f"), r_num<float>(ents[idx + 9], "%f"));
-	res.c.set(r_num<float>(ents[idx + 10], "%f"), r_num<float>(ents[idx + 11], "%f"), r_num<float>(ents[idx + 12], "%f"));
+	res.i.set(r_num<float>(ents[idx + 1], "%u"), r_num<float>(ents[idx + 2], "%u"), r_num<float>(ents[idx + 3], "%u"));
+	res.j.set(r_num<float>(ents[idx + 4], "%u"), r_num<float>(ents[idx + 5], "%u"), r_num<float>(ents[idx + 6], "%u"));
+	res.k.set(r_num<float>(ents[idx + 7], "%u"), r_num<float>(ents[idx + 8], "%u"), r_num<float>(ents[idx + 9], "%u"));
+	res.c.set(r_num<float>(ents[idx + 10], "%u"), r_num<float>(ents[idx + 11], "%u"), r_num<float>(ents[idx + 12], "%u"));
 	return res;
 }
 
