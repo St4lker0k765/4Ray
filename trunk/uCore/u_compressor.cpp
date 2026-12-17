@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include <cmath>
+#include <cstring>
 
 namespace
 {
@@ -194,28 +195,251 @@ int compression::compress::lz4_max_dst_packet_size(int src_size)
 	return src_size + (src_size / 255) + 16 + 8;
 }
 
-int compression::compress::lz4(const void* /*src*/, void* /*dst*/, int /*src_size*/, int /*hc*/)
+namespace
 {
-	R_ASSERT2(false, "compression::compress::lz4 not implemented");
-	return 0;
+	u32 lz4_hash4(const u8* p)
+	{
+		u32 val = 0;
+		std::memcpy(&val, p, sizeof(val));
+		return (val * 2654435761u) >> 20;
+	}
+
+	void lz4_write_len(u8*& op, size_t len)
+	{
+		while (len >= 255u)
+		{
+			*op++ = 255u;
+			len -= 255u;
+		}
+		*op++ = static_cast<u8>(len);
+	}
+
+	int lz4_compress_block(const u8* src, u8* dst, int src_size)
+	{
+		if (src_size <= 0)
+			return 0;
+
+		const u8* const src_end = src + src_size;
+		const u8* anchor = src;
+		u8* op = dst;
+
+		if (src_size >= 13)
+		{
+			u32 hash_table[4096]{};
+			const u8* const mflimit = src_end - 12;
+			const u8* const matchlimit = src_end - 5;
+
+			const u8* ip = src;
+			hash_table[lz4_hash4(ip)] = 0;
+			++ip;
+
+			while (ip <= mflimit)
+			{
+				const u32 h = lz4_hash4(ip);
+				const u8* ref = src + hash_table[h];
+				hash_table[h] = static_cast<u32>(ip - src);
+
+				const size_t back = static_cast<size_t>(ip - ref);
+				if (back == 0 || back > 65535u || std::memcmp(ref, ip, 4) != 0)
+				{
+					++ip;
+					continue;
+				}
+
+				const size_t lit_len = static_cast<size_t>(ip - anchor);
+				u8* token = op++;
+				if (lit_len >= 15u)
+				{
+					*token = 0xF0u;
+					lz4_write_len(op, lit_len - 15u);
+				}
+				else
+				{
+					*token = static_cast<u8>(lit_len << 4);
+				}
+				if (lit_len)
+				{
+					std::memcpy(op, anchor, lit_len);
+					op += lit_len;
+				}
+
+				for (;;)
+				{
+					size_t match_len = 4;
+					while (ip + match_len < matchlimit && ip[match_len] == ref[match_len])
+						++match_len;
+
+					const u16 offset = static_cast<u16>(ip - ref);
+					*op++ = static_cast<u8>(offset & 0xFFu);
+					*op++ = static_cast<u8>(offset >> 8);
+
+					const size_t extra = match_len - 4u;
+					if (extra >= 15u)
+					{
+						*token |= 0x0Fu;
+						lz4_write_len(op, extra - 15u);
+					}
+					else
+					{
+						*token |= static_cast<u8>(extra);
+					}
+
+					ip += match_len;
+					anchor = ip;
+					if (ip > mflimit)
+						goto emit_last_literals;
+
+					hash_table[lz4_hash4(ip - 2)] = static_cast<u32>((ip - 2) - src);
+					const u32 nh = lz4_hash4(ip);
+					ref = src + hash_table[nh];
+					hash_table[nh] = static_cast<u32>(ip - src);
+
+					const size_t next_back = static_cast<size_t>(ip - ref);
+					if (next_back == 0 || next_back > 65535u || std::memcmp(ref, ip, 4) != 0)
+						break;
+
+					token = op++;
+					*token = 0;
+				}
+
+				++ip;
+			}
+		}
+
+	emit_last_literals:
+		const size_t last_run = static_cast<size_t>(src_end - anchor);
+		if (last_run >= 15u)
+		{
+			*op++ = 0xF0u;
+			lz4_write_len(op, last_run - 15u);
+		}
+		else
+		{
+			*op++ = static_cast<u8>(last_run << 4);
+		}
+		if (last_run)
+		{
+			std::memcpy(op, anchor, last_run);
+			op += last_run;
+		}
+		return static_cast<int>(op - dst);
+	}
+
+	int lz4_decompress_block(const u8* src, u8* dst, int dst_size)
+	{
+		if (dst_size <= 0)
+			return 0;
+
+		const u8* ip = src;
+		u8* op = dst;
+		u8* const dst_end = dst + dst_size;
+
+		for (;;)
+		{
+			const u8 token = *ip++;
+			u32 lit_len = token >> 4;
+			if (lit_len == 15u)
+			{
+				u8 s = 0;
+				do
+				{
+					s = *ip++;
+					lit_len += s;
+				} while (s == 255u);
+			}
+
+			if (lit_len)
+			{
+				if (lit_len > static_cast<u32>(dst_end - op))
+					return -1;
+				std::memcpy(op, ip, lit_len);
+				ip += lit_len;
+				op += lit_len;
+			}
+
+			if (op >= dst_end)
+				break;
+
+			const u16 offset = static_cast<u16>(ip[0]) | (static_cast<u16>(ip[1]) << 8);
+			ip += 2;
+			if (offset == 0)
+				return -1;
+
+			const u8* match = op - offset;
+			u32 match_len = (token & 0x0Fu) + 4u;
+			if ((token & 0x0Fu) == 15u)
+			{
+				u8 s = 0;
+				do
+				{
+					s = *ip++;
+					match_len += s;
+				} while (s == 255u);
+			}
+
+			if (match_len > static_cast<u32>(dst_end - op))
+				return -1;
+
+			for (u32 k = 0; k < match_len; ++k)
+				op[k] = match[k];
+			op += match_len;
+		}
+
+		return static_cast<int>(ip - src);
+	}
 }
 
-int compression::decompress::lz4(const void* /*src*/, void* /*dst*/, int /*dst_size*/)
+int compression::compress::lz4(const void* src, void* dst, int src_size, int /*hc*/)
 {
-	R_ASSERT2(false, "compression::decompress::lz4 not implemented");
-	return 0;
+	R_ASSERT(src && dst && src_size > 0);
+	const int res = lz4_compress_block(static_cast<const u8*>(src), static_cast<u8*>(dst) + 8, src_size);
+	R_ASSERT(res > 0);
+	auto* hdr = static_cast<u32*>(dst);
+	hdr[0] = static_cast<u32>(res + 8);
+	hdr[1] = static_cast<u32>(src_size);
+	return res + 8;
 }
 
-int compression::decompress::lz4_stream(const void* /*src*/, void* /*dst*/, int /*src_size*/, int /*dst_size*/)
+int compression::decompress::lz4(const void* src, void* dst, int dst_size)
 {
-	R_ASSERT2(false, "compression::decompress::lz4_stream not implemented");
-	return 0;
+	R_ASSERT(src && dst);
+	const auto* hdr = static_cast<const u32*>(src);
+	R_ASSERT(dst_size == static_cast<int>(hdr[1]));
+	const int consumed = lz4_decompress_block(static_cast<const u8*>(src) + 8, static_cast<u8*>(dst), dst_size);
+	if (consumed < 0 || consumed + 8 != static_cast<int>(hdr[0]))
+		return 0;
+	return consumed + 8;
+}
+
+int compression::decompress::lz4_stream(const void* src, void* dst, int src_size, int dst_size)
+{
+	const u8* sp = static_cast<const u8*>(src);
+	u8* dp = static_cast<u8*>(dst);
+	int src_left = src_size;
+	int dst_left = dst_size;
+
+	while (src_left > 0)
+	{
+		const auto* hdr = reinterpret_cast<const u32*>(sp);
+		const int pkt_dst = static_cast<int>(hdr[1]);
+		const int consumed = lz4_decompress_block(sp + 8, dp, pkt_dst);
+		const int pkt_src = (consumed >= 0 && consumed + 8 == static_cast<int>(hdr[0])) ? (consumed + 8) : 0;
+		if (pkt_src == 0)
+			break;
+		dp += pkt_dst;
+		dst_left -= pkt_dst;
+		sp += pkt_src;
+		src_left -= pkt_src;
+	}
+
+	R_ASSERT(src_left == 0 && dst_left == 0);
+	return src_size - src_left;
 }
 
 compression::compress::lz4_stream_compressor::lz4_stream_compressor(int hc) : _data(nullptr), _hc(hc) {}
 compression::compress::lz4_stream_compressor::~lz4_stream_compressor() { if (_data) memory().main_realloc(_data, 0, 0, "lz4_stream", false); _data = nullptr; }
 void compression::compress::lz4_stream_compressor::create(const void* /*src*/) {}
-int compression::compress::lz4_stream_compressor::compress(const void* /*src*/, void* /*dst*/, int /*src_size*/) { return 0; }
+int compression::compress::lz4_stream_compressor::compress(const void* src, void* dst, int src_size) { return compression::compress::lz4(src, dst, src_size, _hc); }
 const char* compression::compress::lz4_stream_compressor::slide() { return nullptr; }
 
 u32 compression::compress::qlz_maxsize(u32 src_size) { return src_size + 400; }

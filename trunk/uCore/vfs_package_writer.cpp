@@ -8,10 +8,10 @@ namespace vfs
 	struct file_desc
 	{
 		str_shared name;
-		u32 ptr = 0;
+		u32 crc = 0;
 		u32 size_real = 0;
 		u32 size_compressed = 0;
-		u32 crc = 0;
+		u32 ptr = 0;
 
 		void save(vfs::iwriter* data) const
 		{
@@ -102,7 +102,7 @@ void vfs::package_writer::package::save(vfs::iwriter* data) const
 	data->chunk_close();
 
 	const u64 zero = 0;
-	data->w(&zero, sizeof(zero));
+	data->w(&zero, static_cast<u32>(sizeof(zero)));
 }
 
 void vfs::package_writer::msg(const char* fmt, ...)

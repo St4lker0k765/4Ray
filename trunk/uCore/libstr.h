@@ -127,8 +127,6 @@ inline UCORE_API int sz_item_count(const char* src, char separator)
 			res++;
 			last_res = res;
 			cnt++;
-			if (res[0] == separator)
-				break;
 		}
 		if (sz_len(last_res))
 			cnt++;

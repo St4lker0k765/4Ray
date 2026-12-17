@@ -9,9 +9,9 @@
 #pragma comment(lib, "dbghelp.lib")
 #pragma comment(lib, "user32.lib")
 
-static void dump_all_threads(HANDLE hProc, DWORD pid) {
+static void dump_all_threads(HANDLE hProc, DWORD pid, const char* symPath) {
     SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
-    SymInitialize(hProc, "C:\\dev\\sdk\\SDKRedux\\bin_x64", TRUE);
+    SymInitialize(hProc, (symPath && *symPath) ? symPath : nullptr, TRUE);
 
     HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
     if (hSnap == INVALID_HANDLE_VALUE) {
@@ -113,32 +113,101 @@ static BOOL CALLBACK find_win_cb(HWND hwnd, LPARAM lp) {
     return TRUE;
 }
 
+static std::string join_path(const std::string& base, const char* rel) {
+    if (base.empty() || base == ".") return rel;
+    char last = base.back();
+    if (last == '\\' || last == '/') return base + rel;
+    return base + "\\" + rel;
+}
+
+static void print_usage(const char* prog) {
+    printf(
+        "Usage: %s [options] [mode] [wait_sec]\n"
+        "Options:\n"
+        "  --sdk-dir <path>    SDK root directory (default: %%METRO_SDK_DIR%% or '.')\n"
+        "  --exe <path>        Path to uengine_m.exe (default: <sdk-dir>\\bin_x64\\uengine_m.exe)\n"
+        "  --cwd <path>        Working directory for launched process (default: <sdk-dir>)\n"
+        "  --sym-path <path>   Symbol search path for DbgHelp (default: <sdk-dir>\\bin_x64)\n"
+        "  --args \"<args>\"     Custom command-line arguments (overrides mode defaults)\n"
+        "  --mode <mode>       editor | editor_click | editor_dbg | game | game_key (default: editor)\n"
+        "  --wait <sec>        Wait timeout in seconds before sampling threads (default: 20)\n"
+        "  -h, --help          Show this help message\n",
+        prog);
+}
+
 int main(int argc, char** argv) {
-    const char* mode = (argc > 1) ? argv[1] : "editor";
-    const bool is_game = (strncmp(mode, "game", 4) == 0);
-    const bool do_click = (strcmp(mode, "editor_click") == 0 || strcmp(mode, "editor_dbg") == 0);
-    const bool do_dbg = (strcmp(mode, "editor_dbg") == 0);
-    const bool do_key = (strcmp(mode, "game_key") == 0);
-
-    const char* cmdLine = is_game
-        ? "\"C:\\dev\\sdk\\SDKRedux\\bin_x64\\uengine_m.exe\" -map 2034\\000 -build_key 2034"
-        : "\"C:\\dev\\sdk\\SDKRedux\\bin_x64\\uengine_m.exe\" -editor -map empty -build_key 2034";
-
-    DWORD waitMs = 20000;
-    if (argc > 2) {
-        int sec = atoi(argv[2]);
-        if (sec > 0) waitMs = (DWORD)sec * 1000;
+    std::string mode = "editor";
+    std::string sdkDir;
+    if (const char* envSdk = getenv("METRO_SDK_DIR")) {
+        if (*envSdk) sdkDir = envSdk;
     }
+    if (sdkDir.empty()) sdkDir = ".";
+
+    std::string exePath;
+    std::string cwdPath;
+    std::string symPath;
+    std::string customArgs;
+    DWORD waitMs = 20000;
+    int posIndex = 0;
+
+    for (int i = 1; i < argc; ++i) {
+        const char* a = argv[i];
+        if (strcmp(a, "-h") == 0 || strcmp(a, "--help") == 0) {
+            print_usage(argv[0]);
+            return 0;
+        } else if (strcmp(a, "--sdk-dir") == 0 && i + 1 < argc) {
+            sdkDir = argv[++i];
+        } else if (strcmp(a, "--exe") == 0 && i + 1 < argc) {
+            exePath = argv[++i];
+        } else if (strcmp(a, "--cwd") == 0 && i + 1 < argc) {
+            cwdPath = argv[++i];
+        } else if (strcmp(a, "--sym-path") == 0 && i + 1 < argc) {
+            symPath = argv[++i];
+        } else if (strcmp(a, "--args") == 0 && i + 1 < argc) {
+            customArgs = argv[++i];
+        } else if (strcmp(a, "--mode") == 0 && i + 1 < argc) {
+            mode = argv[++i];
+        } else if (strcmp(a, "--wait") == 0 && i + 1 < argc) {
+            int sec = atoi(argv[++i]);
+            if (sec > 0) waitMs = (DWORD)sec * 1000;
+        } else if (a[0] != '-') {
+            if (posIndex == 0) {
+                mode = a;
+            } else if (posIndex == 1) {
+                int sec = atoi(a);
+                if (sec > 0) waitMs = (DWORD)sec * 1000;
+            }
+            ++posIndex;
+        } else {
+            fprintf(stderr, "Unknown option: %s\n", a);
+            print_usage(argv[0]);
+            return 1;
+        }
+    }
+
+    if (exePath.empty()) exePath = join_path(sdkDir, "bin_x64\\uengine_m.exe");
+    if (cwdPath.empty()) cwdPath = sdkDir;
+    if (symPath.empty()) symPath = join_path(sdkDir, "bin_x64");
+
+    const bool is_game = (strncmp(mode.c_str(), "game", 4) == 0);
+    const bool do_click = (mode == "editor_click" || mode == "editor_dbg");
+    const bool do_dbg = (mode == "editor_dbg");
+    const bool do_key = (mode == "game_key");
+
+    std::string launchArgs = customArgs.empty()
+        ? (is_game ? "-map 2034\\000 -build_key 2034" : "-editor -map empty -build_key 2034")
+        : customArgs;
+    std::string cmdBuf = "\"" + exePath + "\" " + launchArgs;
 
     STARTUPINFOA si{};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi{};
     if (do_dbg) {
-        struct LaunchCtx { const char* cmd; PROCESS_INFORMATION pi; HANDLE ready; BOOL ok; } lc{ cmdLine, {}, CreateEventA(NULL, TRUE, FALSE, NULL), FALSE };
+        struct LaunchCtx { char* cmd; const char* cwd; PROCESS_INFORMATION pi; HANDLE ready; BOOL ok; } lc{ &cmdBuf[0], cwdPath.c_str(), {}, CreateEventA(NULL, TRUE, FALSE, NULL), FALSE };
         CreateThread(NULL, 0, [](LPVOID p) -> DWORD {
             auto* c = (LaunchCtx*)p;
             STARTUPINFOA lsi{}; lsi.cb = sizeof(lsi);
-            c->ok = CreateProcessA(NULL, (LPSTR)c->cmd, NULL, NULL, FALSE, DEBUG_ONLY_THIS_PROCESS, NULL, "C:\\dev\\sdk\\SDKRedux", &lsi, &c->pi);
+            c->ok = CreateProcessA(NULL, c->cmd, NULL, NULL, FALSE, DEBUG_ONLY_THIS_PROCESS, NULL, c->cwd, &lsi, &c->pi);
             SetEvent(c->ready);
             if (!c->ok) return 1;
             DEBUG_EVENT ev{};
@@ -188,12 +257,12 @@ int main(int argc, char** argv) {
             return 1;
         }
         pi = lc.pi;
-    } else if (!CreateProcessA(NULL, (LPSTR)cmdLine, NULL, NULL, FALSE, 0, NULL, "C:\\dev\\sdk\\SDKRedux", &si, &pi)) {
+    } else if (!CreateProcessA(NULL, &cmdBuf[0], NULL, NULL, FALSE, 0, NULL, cwdPath.c_str(), &si, &pi)) {
         printf("CreateProcessA failed: %lu\n", GetLastError());
         return 1;
     }
 
-    printf("Launched PID=%lu mode=%s, waiting %lus...\n", pi.dwProcessId, mode, waitMs / 1000);
+    printf("Launched PID=%lu mode=%s, waiting %lus...\n", pi.dwProcessId, mode.c_str(), waitMs / 1000);
     fflush(stdout);
 
     if (do_click) {
@@ -269,7 +338,7 @@ int main(int argc, char** argv) {
 
     EnumWindows(enum_win_cb, (LPARAM)pi.dwProcessId);
     fflush(stdout);
-    dump_all_threads(pi.hProcess, pi.dwProcessId);
+    dump_all_threads(pi.hProcess, pi.dwProcessId, symPath.c_str());
     fflush(stdout);
     TerminateProcess(pi.hProcess, 0);
     CloseHandle(pi.hThread);

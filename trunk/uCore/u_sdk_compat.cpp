@@ -125,7 +125,7 @@ namespace gtl
 	UCORE_API void shared_part_dealloc(intrusive_base::shared_part_mt* p)
 	{
 		if (p)
-			free(p);
+			shared_part_allocator.free(p);
 	}
 }
 
@@ -160,10 +160,110 @@ static inline vfs::iwriter* writer_from_base(void* base)
 	return base ? reinterpret_cast<vfs::iwriter*>(reinterpret_cast<u8*>(base) - 0x18) : nullptr;
 }
 
-static inline vfs::istorage* storage_from_data(void* data)
+struct storage_data_compat
 {
-	return data ? reinterpret_cast<vfs::istorage*>(reinterpret_cast<u8*>(data) - 0x48) : nullptr;
-}
+	u8** __data;
+	u8* __pointer;
+	int __mem_size;
+	int __file_size;
+
+	u32 tell() const
+	{
+		if (!__data || !*__data)
+			return 0;
+		R_ASSERT(__pointer >= *__data);
+		return static_cast<u32>(__pointer - *__data);
+	}
+
+	void reserve_cold(int reserve_mem_size, int exact, int allow_out_of_memory)
+	{
+		R_ASSERT(__data);
+		R_ASSERT(reserve_mem_size >= 0);
+
+		const u32 old_pos = (*__data && __pointer) ? tell() : 0;
+		const u32 old_mem_size = (__mem_size > 0) ? static_cast<u32>(__mem_size) : 0;
+		const u32 required = static_cast<u32>(reserve_mem_size) + 16u;
+
+		auto calc_sz = [](u32 cur, u32 req, u32 mul, u32 div) -> u32 {
+			u64 sz = (cur < 128u) ? 128ull : static_cast<u64>(cur);
+			while (sz <= req)
+				sz = (sz * mul) / div;
+			return static_cast<u32>((sz + 127ull) & ~127ull);
+		};
+
+		u32 mem_size = 0;
+		char* new_buf = nullptr;
+		if (exact)
+		{
+			mem_size = required;
+			new_buf = static_cast<char*>(memory().xmem_realloc(nullptr, mem_size, 0x80u, "storage"));
+		}
+		else
+		{
+			mem_size = calc_sz(old_mem_size, required, 3, 2);
+			new_buf = static_cast<char*>(memory().xmem_realloc(nullptr, mem_size, 0x80u, "storage"));
+			if (!new_buf)
+			{
+				mem_size = calc_sz(old_mem_size, required, 11, 10);
+				new_buf = static_cast<char*>(memory().xmem_realloc(nullptr, mem_size, 0x80u, "storage"));
+				if (!new_buf)
+				{
+					mem_size = required;
+					new_buf = static_cast<char*>(memory().xmem_realloc(nullptr, mem_size, 0x80u, "storage"));
+				}
+			}
+		}
+
+		R_ASSERT(mem_size >= 16u);
+		if (!new_buf)
+		{
+			if (allow_out_of_memory)
+				return;
+			debug::fatal("! out of memory");
+		}
+
+		if (*__data)
+		{
+			const size_t copy_bytes = static_cast<size_t>(old_mem_size) + 16u;
+			std::memcpy(new_buf, *__data, copy_bytes);
+			memory().xmem_realloc(reinterpret_cast<char*>(*__data), 0, 0, "storage_data_t::reserve_cold");
+		}
+
+		*__data = reinterpret_cast<u8*>(new_buf);
+		__pointer = *__data + old_pos;
+		__mem_size = static_cast<int>(mem_size - 16u);
+	}
+
+	void clear()
+	{
+		if (__mem_size < 0)
+			reserve_cold(0, 0, 0);
+		__file_size = 0;
+		R_ASSERT(__data);
+		__pointer = *__data;
+	}
+
+	u8* data() const
+	{
+		R_ASSERT(__data);
+		return *__data;
+	}
+
+	void resize(int count)
+	{
+		if (count > __mem_size)
+			reserve_cold(count, 0, 0);
+		__file_size = count;
+		__pointer = data();
+	}
+
+	u32 size() const
+	{
+		const int pos = static_cast<int>(tell());
+		return static_cast<u32>((pos > __file_size) ? pos : __file_size);
+	}
+};
+static_assert(sizeof(storage_data_compat) == 24, "storage_data_compat size mismatch");
 
 extern "C" UCORE_API void __cdecl compat_wb_chunk_open(void* base, u32 type) { if (auto* w = writer_from_base(base)) w->chunk_open(type); }
 extern "C" UCORE_API void __cdecl compat_wb_chunk_close(void* base) { if (auto* w = writer_from_base(base)) w->chunk_close(); }
@@ -182,11 +282,11 @@ extern "C" UCORE_API void __cdecl compat_wb_w_u16(void* base, u16 v) { if (auto*
 extern "C" UCORE_API void __cdecl compat_wb_w_u32(void* base, u32 v) { if (auto* w = writer_from_base(base)) w->w_u32(v); }
 extern "C" UCORE_API void __cdecl compat_wb_w_u8(void* base, u8 v) { if (auto* w = writer_from_base(base)) w->w_u8(v); }
 
-extern "C" UCORE_API void __cdecl compat_sd_clear(void* data) { if (auto* s = storage_from_data(data)) s->clear(); }
-extern "C" UCORE_API u8* __cdecl compat_sd_data(void* data) { auto* s = storage_from_data(data); return s ? s->data() : nullptr; }
-extern "C" UCORE_API void __cdecl compat_sd_reserve_cold(void* data, int req, int exact, int allow_oom) { if (auto* s = storage_from_data(data)) s->reserve_cold(req, exact, allow_oom); }
-extern "C" UCORE_API void __cdecl compat_sd_resize(void* data, u32 count) { if (auto* s = storage_from_data(data)) s->resize(static_cast<int>(count)); }
-extern "C" UCORE_API u32 __cdecl compat_sd_size(void* data) { auto* s = storage_from_data(data); return s ? static_cast<u32>(s->size()) : 0u; }
+extern "C" UCORE_API void __cdecl compat_sd_clear(void* data) { if (auto* s = static_cast<storage_data_compat*>(data)) s->clear(); }
+extern "C" UCORE_API u8* __cdecl compat_sd_data(void* data) { auto* s = static_cast<storage_data_compat*>(data); return s ? s->data() : nullptr; }
+extern "C" UCORE_API void __cdecl compat_sd_reserve_cold(void* data, int req, int exact, int allow_oom) { if (auto* s = static_cast<storage_data_compat*>(data)) s->reserve_cold(req, exact, allow_oom); }
+extern "C" UCORE_API void __cdecl compat_sd_resize(void* data, u32 count) { if (auto* s = static_cast<storage_data_compat*>(data)) s->resize(static_cast<int>(count)); }
+extern "C" UCORE_API u32 __cdecl compat_sd_size(void* data) { auto* s = static_cast<storage_data_compat*>(data); return s ? s->size() : 0u; }
 
 UCORE_API void compat_w_fp32(vfs::iwriter* self, const float& v)
 {
@@ -216,9 +316,7 @@ UCORE_API u32 compat_reader_chunk_open(vfs::reader_base* self, u32 id)
 
 UCORE_API u8* compat_istorage_release(vfs::istorage* self)
 {
-	if (!self)
-		return nullptr;
-	return self->data();
+	return self ? self->release() : nullptr;
 }
 
 const str_shared& uobject::name() const { return _name; }

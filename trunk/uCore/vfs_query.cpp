@@ -108,7 +108,7 @@ u64 vfs::file_copy(const char* src, const char* dest)
 	if (!w)
 		return 0;
 
-	w->w(r->data(), r->length());
+	w->w(r->data(), static_cast<u32>(r->length()));
 	delete w;
 	return 1;
 }

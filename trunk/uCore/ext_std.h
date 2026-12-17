@@ -57,4 +57,22 @@ struct circular_buffer
 		++counter;
 		return true;
 	}
+
+	template <typename Pred>
+	int exist_if(Pred pred) const
+	{
+		for (u32 i = 0; i < counter; ++i)
+		{
+			if (pred(buffer[(readptr + i) & mask]))
+				return 1;
+		}
+		return 0;
+	}
+
+	template <typename Fn>
+	void for_each(Fn fn)
+	{
+		for (u32 i = 0; i < counter; ++i)
+			fn(buffer[(readptr + i) & mask]);
+	}
 };
