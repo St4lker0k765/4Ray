@@ -64,7 +64,7 @@ void log_create(bool no_log)
 
     if (!no_log)
     {
-        rlog("%s build %d, %s, %s\n", "uCore :: 4A platform", build_number(), "Aug  6 2014", "18:20:42");
+        rlog("%s build %d, %s, %s\n", "uCore :: 4A platform", build_number(), __DATE__, __TIME__);
     }
 }
 
