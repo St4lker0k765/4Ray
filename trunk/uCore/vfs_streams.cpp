@@ -285,16 +285,8 @@ void vfs::reader_base::r_stringz(char* dest, u32 tgt_sz)
 
 void vfs::reader_base::r_stringz(str_shared& dest, str_type type)
 {
-	R_ASSERT(__data || eof());
-	const char* src = reinterpret_cast<const char*>(__data + __pos);
-	const u32 rem = elapsed();
-	u32 len = 0;
-	while (len < rem && src[len] != '\0')
-		++len;
-	R_ASSERT(len < rem); // Require null terminator within stream bounds
-
-	dest._set(src, type);
-	__pos += len + 1;
+	dest		= (char*)(__data+__pos);
+    __pos		+=(dest.size()+1);
 }
 
 void vfs::reader_base::r_stringz(u_string<32>& dest)
